@@ -956,7 +956,7 @@ export default function CustomerCreatePage() {
                       Umumiy narx: {formatPrice(created.totalPrice)}
                     </Text>
                     <Text style={styles.summary}>
-                      To'langan: {formatPrice(created.totalPaid)}
+                      To‘langan: {formatPrice(created.totalPaid)}
                     </Text>
                     <Text style={styles.summary}>
                       Qolgan qarz: {formatPrice(created.remainingBalance)}
@@ -965,7 +965,7 @@ export default function CustomerCreatePage() {
                       Mijoz raqami: {created.mijoz_id}
                     </Text>
                     <Text style={styles.createdCustomerOpen}>
-                      Mijoz ma’lumotlarini ko'rish →
+                      Mijoz ma’lumotlarini ko‘rish →
                     </Text>
                   </Pressable>
                   <Action title="Yana mijoz qo'shish" onPress={resetForm} />
@@ -1063,8 +1063,8 @@ export default function CustomerCreatePage() {
                       <View style={styles.card}>
                         <Text style={styles.cardTitle}>Mahsulotni tanlang</Text>
                         <Text style={styles.hint}>
-                          Nomi, UD-kodi, sarlavhasi, bo'limi yoki guruhi
-                          bo'yicha qidiring.
+                          Nomi, UD-kodi, sarlavhasi, bo‘limi yoki guruhi
+                          bo‘yicha qidiring.
                         </Text>
                         <Field
                           label="Mahsulot qidirish"
@@ -1118,7 +1118,7 @@ export default function CustomerCreatePage() {
                           !isProductSearchActive &&
                           products.length > 3 && (
                             <Text style={styles.hint}>
-                              Boshqa mahsulotlarni ko'rish uchun qidiruvdan
+                              Boshqa mahsulotlarni ko‘rish uchun qidiruvdan
                               foydalaning.
                             </Text>
                           )}
@@ -1219,7 +1219,7 @@ export default function CustomerCreatePage() {
                         </View>
                         {regionListOpen && visibleRegions.length > 5 && (
                           <Text style={styles.hint}>
-                            Ko'proq natija uchun qidiruvni aniqlashtiring.
+                            Ko‘proq natija uchun qidiruvni aniqlashtiring.
                           </Text>
                         )}
                         {regionListOpen &&
@@ -1236,7 +1236,7 @@ export default function CustomerCreatePage() {
                         )}
                         <Text style={styles.label}>Mijoz manzili *</Text>
                         <Text style={styles.hint}>
-                          Xaritadan manzilni tanlang. Koordinatalarni qo'lda
+                          Xaritadan manzilni tanlang. Koordinatalarni qo‘lda
                           kiritish ham mumkin.
                         </Text>
                         <Action
@@ -1290,7 +1290,7 @@ export default function CustomerCreatePage() {
                           </View>
                         )}
                         <Text style={styles.label}>
-                          Umumiy sotuv narxi (so'm) *
+                          Umumiy sotuv narxi (so‘m) *
                         </Text>
                         <MoneyInput
                           value={totalPrice}
@@ -1300,7 +1300,7 @@ export default function CustomerCreatePage() {
                           tone={priceTone}
                         />
                         <Text style={styles.label}>
-                          Boshlang'ich to'lov (so'm)
+                          Boshlang‘ich to‘lov (so‘m)
                         </Text>
                         <MoneyInput
                           value={downPayment}
@@ -1321,7 +1321,7 @@ export default function CustomerCreatePage() {
                         />
                         {initialPayment !== null && initialPayment > 0 && (
                           <>
-                            <Text style={styles.label}>To'lov usuli *</Text>
+                            <Text style={styles.label}>To‘lov usuli *</Text>
                             <View ref={paymentMethodRef} style={paymentFieldError ? styles.paymentOptionsError : undefined}>
                               {paymentOptions.options ? (
                                 <PaymentMethodFields
@@ -1386,7 +1386,7 @@ export default function CustomerCreatePage() {
                           <View style={styles.monthlyPreview}>
                             <Text style={styles.monthlyAmount}>
                               Oyiga taxminan {formatMoneyDigits(monthlyPayment)}{" "}
-                              so'mdan
+                              so‘mdan
                             </Text>
                             <Text style={styles.monthlyWords}>
                               {formatMoneyWithUnits(monthlyPayment)}

@@ -20,7 +20,7 @@ import { API_URL, ApiError, apiRequest, type User } from "./api";
 import type { DeleteConfirmation } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 
-type StaffRole = Exclude<User["role"], "super_admin">;
+type StaffRole = Exclude<User["role"], "super_admin" | "organization_admin">;
 
 const roleNames: Record<StaffRole, string> = {
   yiguvchi: "Yig'uvchi",
@@ -321,7 +321,7 @@ export default function StaffManagement({
   }
 
   function editUser(item: User) {
-    if (item.role === "super_admin") return;
+    if (item.role === "super_admin" || item.role === "organization_admin") return;
     setEditingUser(item.id);
     setLogin(item.login);
     setLoginManuallyEdited(true);
@@ -635,9 +635,7 @@ export default function StaffManagement({
               )}
               <View style={styles.userInfo}>
                 <Text style={styles.itemType}>
-                  {item.role === "super_admin"
-                    ? "SUPER ADMIN"
-                    : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
+                  {item.role === "super_admin" ? "SUPER ADMIN" : item.role === "organization_admin" ? "TASHKILOT ADMINI" : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
                 </Text>
                 <Text style={styles.userLogin} numberOfLines={2}>
                   {item.name}
@@ -651,7 +649,7 @@ export default function StaffManagement({
               </Text>
             )}
             <View style={styles.userActions}>
-              {item.role !== "super_admin" && (
+              {item.role !== "super_admin" && item.role !== "organization_admin" && (
                 <Pressable
                   onPress={() => confirmDeleteUser(item)}
                   style={[styles.iconAction, styles.deleteAction]}
@@ -682,7 +680,7 @@ export default function StaffManagement({
                 />
                 <Text style={styles.manageButtonText}>Ma’lumotlar</Text>
               </Pressable>
-              {item.role !== "super_admin" && (
+              {item.role !== "super_admin" && item.role !== "organization_admin" && (
                 <Pressable
                   onPress={() => editUser(item)}
                   style={[styles.iconAction, styles.editAction]}
@@ -837,9 +835,7 @@ export default function StaffManagement({
                     <Text style={styles.detailSectionTitle}>Xodim haqida</Text>
                     <Text style={styles.detailLabel}>Rol</Text>
                     <Text style={styles.detailValue}>
-                      {userDetail.role === "super_admin"
-                        ? "Super admin"
-                        : roleNames[userDetail.role]}
+                      {userDetail.role === "super_admin" ? "Super admin" : userDetail.role === "organization_admin" ? "Tashkilot admini" : roleNames[userDetail.role]}
                     </Text>
                     <View style={styles.detailDivider} />
                     <Text style={styles.detailLabel}>Izoh</Text>

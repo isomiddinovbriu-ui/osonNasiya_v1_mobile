@@ -11,13 +11,13 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ruzi.wedding-day.uz.wedding-day.uz"
+        "EXPO_PUBLIC_API_URL": "http://10.2.10.83:3000"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ruzi.wedding-day.uz.wedding-day.uz"
+        "EXPO_PUBLIC_API_URL": "http://localhost:3000"
       }
     }
   },

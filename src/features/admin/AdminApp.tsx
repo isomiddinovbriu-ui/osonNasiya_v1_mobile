@@ -34,6 +34,12 @@ const roleAppearance: Record<UserRole, { label: string; icon: SymbolName; color:
     color: "#1769B6",
     background: "#E7F2FF",
   },
+  organization_admin: {
+    label: "Tashkilot admini",
+    icon: { ios: "building.2.fill", android: "business", web: "business" },
+    color: "#1769B6",
+    background: "#E7F2FF",
+  },
   product_creator: {
     label: "Mahsulotlar menejeri",
     icon: { ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" },
@@ -93,6 +99,7 @@ export default function App() {
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [error, setError] = useState("");
   const [user, setUser] = useState<User | null>(null);
+  const [organizationInfo, setOrganizationInfo] = useState<{ id: string; name: string } | null>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [dueCallCount, setDueCallCount] = useState<number | null>(null);
   const [outstandingMonthlyCount, setOutstandingMonthlyCount] = useState<number | null>(null);
@@ -165,8 +172,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user?.organizationId) return;
+    let active = true;
+    const organizationId = user.organizationId;
+    async function loadOrganization() {
+      try {
+        const token = await getStoredToken();
+        if (!token) return;
+        const result = await apiRequest<{ organization: { name: string } }>("/organizations/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (active) setOrganizationInfo({ id: organizationId, name: result.organization.name });
+      } catch {
+        if (active) setOrganizationInfo(null);
+      }
+    }
+    void loadOrganization();
+    return () => { active = false; };
+  }, [user?.organizationId]);
+
   useFocusEffect(useCallback(() => {
-    if (!user || user.role === "product_creator") return;
+    if (!user || user.role === "product_creator" || user.role === "super_admin") return;
     let active = true;
     async function loadDueCalls() {
       try {
@@ -185,7 +212,7 @@ export default function App() {
   }, [user]));
 
   useFocusEffect(useCallback(() => {
-    if (!user || user.role === "product_creator") return;
+    if (!user || user.role === "product_creator" || user.role === "super_admin") return;
     let active = true;
     async function loadMonthlyPayments() {
       try {
@@ -217,8 +244,12 @@ export default function App() {
           current.name !== result.user.name ||
           current.role !== result.user.role
         ) ? result.user : current);
-      } catch {
-        // Keep the current profile visible if refreshing it fails.
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 401 && active) {
+          await deleteStoredToken();
+          setUser(null);
+          setError("Sessiya tugadi. Qayta kiring.");
+        }
       }
     }
     void refreshProfile();
@@ -328,7 +359,7 @@ export default function App() {
     const profileImage = avatarUri(user.avatarUrl, user.updatedAt);
     const avatarKey = profileImage;
     const homeActions: HomeAction[] = [
-      ...(user.role === "super_admin"
+      ...(user.role === "organization_admin"
         ? [
             { title: "Mahsulotlar", href: "/catalog/home" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
             { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
@@ -341,24 +372,30 @@ export default function App() {
             { title: "Qarzlarni undirish", href: "/sales" as Href, icon: { ios: "creditcard", android: "payments", web: "payments" } as const },
           ]
         : []),
-      ...(user.role === "super_admin" || user.role === "yiguvchi"
+      ...(user.role === "organization_admin" || user.role === "yiguvchi"
         ? [{ title: "Ish ro‘yxati", href: "/collections" as Href, icon: { ios: "list.bullet.clipboard", android: "assignment", web: "assignment" } as const }]
         : []),
-      ...(user.role === "super_admin" || user.role === "yiguvchi"
+      ...(user.role === "organization_admin" || user.role === "yiguvchi"
         ? [{ title: "Kunlik rejalar", href: "/daily-plans" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
         : []),
-      ...(user.role === "super_admin"
+      ...(user.role === "organization_admin"
         ? [{ title: "Bekor qilish so‘rovlari", shortTitle: "So‘rovlar", href: "/payment-void-requests" as Href, icon: { ios: "checkmark.shield", android: "fact_check", web: "fact_check" } as const }]
         : []),
-      ...(user.role === "super_admin"
+      ...(user.role === "organization_admin"
         ? [{ title: "To‘lov tahrirlari", shortTitle: "Bildirishnomalar", href: "/payment-edit-notifications" as Href, icon: { ios: "bell", android: "notifications", web: "notifications" } as const }]
         : []),
-      ...(user.role !== "product_creator"
+      ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [{ title: "Oylik to‘lovlar", href: "/monthly-payments" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
         : []),
-      { title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } },
-      ...(user.role !== "product_creator"
+      ...(user.role !== "product_creator" ? [{ title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const }] : []),
+      ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [{ title: "Aloqalar", href: "/contacts" as Href, icon: { ios: "phone.arrow.up.right", android: "call", web: "call" } as const }]
+        : []),
+      ...(user.role === "super_admin"
+        ? [{ title: "Tashkilotlar", href: "/organizations" as Href, icon: { ios: "building.2", android: "business", web: "business" } as const },
+            { title: "Katalog", href: "/catalog/overview" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
+            { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
+            { title: "Hisobotlar", href: "/reports" as Href, icon: { ios: "chart.bar.fill", android: "bar_chart", web: "bar_chart" } as const }]
         : []),
     ];
     const appearance = roleAppearance[user.role];
@@ -378,7 +415,7 @@ export default function App() {
                 <Text style={styles.brand}>OsonNasiya</Text>
               </View>
               <View style={styles.headerActions}>
-                {user.role !== "product_creator" && <Pressable
+                {user.role !== "product_creator" && user.role !== "super_admin" && <Pressable
                   style={styles.callIconButton}
                   onPress={() => router.push("/monthly-payments" as Href)}
                   accessibilityRole="button"
@@ -389,7 +426,7 @@ export default function App() {
                     <Text style={styles.callBadgeText}>{outstandingMonthlyCount > 99 ? "99+" : outstandingMonthlyCount}</Text>
                   </View>}
                 </Pressable>}
-                {user.role !== "product_creator" && <Pressable
+                {user.role !== "product_creator" && user.role !== "super_admin" && <Pressable
                   style={styles.callIconButton}
                   onPress={() => router.push("/contacts")}
                   accessibilityRole="button"
@@ -443,7 +480,7 @@ export default function App() {
               )}
               <View style={styles.homeIntroText}>
                 <Text style={styles.homeGreeting}>Salom, {user.name || user.login}</Text>
-                <Text style={styles.homeRole}>{appearance.label}</Text>
+                <Text style={styles.homeRole}>{organizationInfo && organizationInfo.id === user.organizationId ? `${appearance.label} · ${organizationInfo.name}` : appearance.label}</Text>
               </View>
             </View>
             {user.role === "product_creator" && <CatalogMenu />}

@@ -5,6 +5,7 @@ import { ApiError, apiRequest, type User } from "./api";
 const visibleLimit = 3;
 const roleNames: Record<User["role"], string> = {
   super_admin: "Super admin",
+  organization_admin: "Tashkilot admini",
   sotuvchi: "Sotuvchi",
   yiguvchi: "Yig'uvchi",
   product_creator: "Mahsulot yaratuvchi",

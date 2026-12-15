@@ -63,7 +63,7 @@ export default function CollectionsWorklistPage() {
         const stored = await getStoredToken();
         if (!stored) { router.replace("/"); return; }
         const session = await apiRequest<{ user: User }>("/auth/me", { headers: { Authorization: `Bearer ${stored}` } });
-        if (session.user.role !== "super_admin" && session.user.role !== "yiguvchi") { router.replace("/"); return; }
+        if (session.user.role !== "organization_admin" && session.user.role !== "yiguvchi") { router.replace("/"); return; }
         if (active) { setToken(stored); setRole(session.user.role); }
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 401) await expire();
@@ -79,7 +79,7 @@ export default function CollectionsWorklistPage() {
     const current = ++requestId.current;
     setLoading(true); setError("");
     try {
-      const query = `bucket=${bucket}&page=${page}&limit=${pageSize}${role === "super_admin" && assignedTo ? `&assignedTo=${encodeURIComponent(assignedTo)}` : ""}`;
+      const query = `bucket=${bucket}&page=${page}&limit=${pageSize}${role === "organization_admin" && assignedTo ? `&assignedTo=${encodeURIComponent(assignedTo)}` : ""}`;
       const data = await apiRequest<WorklistResponse>(`/collections/worklist?${query}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -108,7 +108,7 @@ export default function CollectionsWorklistPage() {
         <Text style={[styles.bucketText, bucket === option.id && styles.bucketTextSelected]}>{option.title}</Text>
       </Pressable>)}
     </View>
-    {role === "super_admin" && token && <StaffFilterPicker token={token} value={assignedTo}
+    {role === "organization_admin" && token && <StaffFilterPicker token={token} value={assignedTo}
       onChange={(value) => { setAssignedTo(value); setPage(1); }} onSessionExpired={expire}
       label="Mas’ul xodim" allowedRoles={["sotuvchi", "yiguvchi"]} />}
     {!!error && <View style={styles.errorBox}>

@@ -33,7 +33,7 @@ export default function PaymentVoidRequestsPage() {
       if (!access) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${access}` };
       const session = await apiRequest<{ user: User }>("/auth/me", { headers });
-      if (session.user.role !== "super_admin") { router.replace("/"); return; }
+      if (session.user.role !== "organization_admin") { router.replace("/"); return; }
       const result = await apiRequest<{ requests: VoidRequest[] }>(`/payment-void-requests?status=${status}`, { headers });
       setToken(access); setRequests(result.requests);
     } catch (cause) {

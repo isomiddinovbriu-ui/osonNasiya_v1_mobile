@@ -1013,7 +1013,7 @@ export default function CatalogManagement({
             )}
             {mode === "products" && !!groupId && (
               <>
-                <Text style={styles.label}>Bo'lim</Text>
+                <Text style={styles.label}>Bo‘lim</Text>
                 <Pressable
                   style={[
                     styles.groupPickerTrigger,
@@ -1375,7 +1375,7 @@ export default function CatalogManagement({
             “{selectedSection.name}” mahsulotlari
           </Text>
           <Text style={styles.hint}>
-            Yangi mahsulot shu bo'limga qo'shiladi.
+            Yangi mahsulot shu bo‘limga qo‘shiladi.
           </Text>
           <Action
             title="+ Yangi mahsulot qo'shish"
@@ -1758,7 +1758,7 @@ export default function CatalogManagement({
             Mavjud mahsulotlar · {visibleProducts.length}
           </Text>
           {!loading && visibleProducts.length === 0 && (
-            <Text style={styles.hint}>Bu bo'limda hali mahsulot yo'q.</Text>
+            <Text style={styles.hint}>Bu bo‘limda hali mahsulot yo‘q.</Text>
           )}
           {visibleProducts.map((product) => {
             return (

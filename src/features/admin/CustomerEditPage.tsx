@@ -134,7 +134,7 @@ export default function CustomerEditPage() {
         ]);
         if (!active) return;
         const item = detail.customer;
-        setToken(stored); setCustomer(item); setIsSuperAdmin(session.user.role === "super_admin");
+        setToken(stored); setCustomer(item); setIsSuperAdmin(session.user.role === "organization_admin");
         setName(item.name); setPhoneNumber(phoneDigits(item.phoneNumber));
         setAddPhoneNumber(phoneDigits(item.addPhoneNumber ?? "")); setAddress(item.address ?? "");
         setLat(item.lat?.toString() ?? ""); setLong(item.long?.toString() ?? "");

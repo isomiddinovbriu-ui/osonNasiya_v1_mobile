@@ -147,8 +147,8 @@ export default function ReportsPage() {
       const headers = { Authorization: `Bearer ${token}` };
       const session = await apiRequest<{ user: User }>("/auth/me", { headers });
       if (!isCurrent()) return;
-      if (session.user.role !== "super_admin") {
-        setError("Hisobotlar faqat super admin uchun ochiq.");
+      if (session.user.role !== "super_admin" && session.user.role !== "organization_admin") {
+        setError("Hisobotlar faqat admin uchun ochiq.");
         return;
       }
       let next: ReportResult;
@@ -164,7 +164,7 @@ export default function ReportsPage() {
         router.replace("/");
       } else {
         setError(cause instanceof ApiError && cause.status === 403
-          ? "Hisobotlar faqat super admin uchun ochiq."
+          ? "Hisobotlar faqat admin uchun ochiq."
           : cause instanceof Error ? cause.message : "Hisobot yuklanmadi.");
       }
     } finally {

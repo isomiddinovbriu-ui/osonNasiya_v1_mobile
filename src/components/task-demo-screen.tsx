@@ -231,16 +231,16 @@ export default function HomeScreen() {
             {visibleTasks.length === 0 && (
               <View style={styles.empty}>
                 <Text style={styles.emptyIcon}>✦</Text>
-                <Text style={styles.emptyTitle}>Hozircha vazifa yo'q</Text>
+                <Text style={styles.emptyTitle}>Hozircha vazifa yo‘q</Text>
                 <Text style={styles.emptyText}>
-                  Yangi vazifa qo'shing yoki boshqa filtrni tanlang.
+                  Yangi vazifa qo‘shing yoki boshqa filtrni tanlang.
                 </Text>
               </View>
             )}
           </View>
 
           <Text style={styles.footer}>
-            O'zingizga bergan va’dadan boshlang.
+            O‘zingizga bergan va’dadan boshlang.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -112,16 +112,16 @@ export default function NearbyLocationFilter({
               maxLength={6}
               accessibilityLabel="Qidiruv radiusi metrda"
         />
-        <Pressable style={styles.radiusButton} onPress={applyRadius} accessibilityRole="button"><Text style={styles.manualButtonText}>Qo'llash</Text></Pressable>
+        <Pressable style={styles.radiusButton} onPress={applyRadius} accessibilityRole="button"><Text style={styles.manualButtonText}>Qo‘llash</Text></Pressable>
       </View>
       {!!radiusError && <Text style={styles.error} accessibilityRole="alert">{radiusError}</Text>}
-      <Text style={styles.hint}>Amaldagi radius: {radiusMeters.toLocaleString("uz-UZ")} metr. Yangi masofa uchun Qo'llashni bosing.</Text>
+      <Text style={styles.hint}>Amaldagi radius: {radiusMeters.toLocaleString("uz-UZ")} metr. Yangi masofa uchun Qo‘llashni bosing.</Text>
       <Pressable style={styles.refresh} onPress={onLocate} disabled={busy} accessibilityRole="button">
         <Text style={styles.link}>{point ? "Joylashuvni yangilash" : "Joriy joylashuvni olish"}</Text>
       </Pressable>
 
       <Pressable style={styles.manualToggle} onPress={() => setManualOpen((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: manualOpen }}>
-        <Text style={styles.link}>Koordinatani qo'lda kiritish {manualOpen ? "−" : "+"}</Text>
+        <Text style={styles.link}>Koordinatani qo‘lda kiritish {manualOpen ? "−" : "+"}</Text>
       </Pressable>
       {manualOpen && <View style={styles.manualSection}>
         <Text style={styles.label}>Koordinatalar</Text>

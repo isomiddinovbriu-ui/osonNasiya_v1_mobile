@@ -59,8 +59,8 @@ export default function CustomerAuditPage() {
       }
       const headers = { Authorization: `Bearer ${token}` };
       const session = await apiRequest<{ user: User }>("/auth/me", { headers });
-      if (session.user.role !== "super_admin") {
-        setError("Audit tarixi faqat super admin uchun ochiq.");
+      if (session.user.role !== "organization_admin" && session.user.role !== "super_admin") {
+        setError("Audit tarixi faqat admin uchun ochiq.");
         setResult(null);
         return;
       }

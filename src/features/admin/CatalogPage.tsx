@@ -84,7 +84,7 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
         });
         if (
           result.user.role !== "product_creator" &&
-          result.user.role !== "super_admin"
+          result.user.role !== "organization_admin"
         ) {
           router.replace("/");
           return;

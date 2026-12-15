@@ -10,6 +10,8 @@ import StaffManagement from "./StaffManagement";
 
 export default function StaffPage() {
   const [token, setToken] = useState<string | null>(null);
+  const [viewerRole, setViewerRole] = useState<User["role"] | null>(null);
+  const [allStaff, setAllStaff] = useState<User[]>([]);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
   const [mutationBusy, setMutationBusy] = useState(false);
@@ -29,8 +31,11 @@ export default function StaffPage() {
         const result = await apiRequest<{ user: User }>("/auth/me", {
           headers: { Authorization: `Bearer ${stored}` },
         });
-        if (result.user.role !== "super_admin") { router.replace("/"); return; }
-        if (active) setToken(stored);
+        if (result.user.role !== "organization_admin" && result.user.role !== "super_admin") { router.replace("/"); return; }
+        const staff = result.user.role === "super_admin"
+          ? await apiRequest<{ users: User[] }>("/users", { headers: { Authorization: `Bearer ${stored}` } })
+          : null;
+        if (active) { setToken(stored); setViewerRole(result.user.role); if (staff) setAllStaff(staff.users); }
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 401) {
           await deleteStoredToken();
@@ -52,12 +57,12 @@ export default function StaffPage() {
   }, []);
 
   return <FullScreenLoading active={mutationBusy} message="Xodim amali bajarilmoqda..." confirmation={deleteConfirmation && { ...deleteConfirmation, onConfirm: () => { setDeleteConfirmation(null); deleteConfirmation.onConfirm(); } }} onCancelConfirmation={() => setDeleteConfirmation(null)}>
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<PullRefreshControl refreshing={refreshing || checking} onRefresh={() => { if (mutationBusy || refreshing || checking) return; setError(""); if (token) { setRefreshing(true); setRefreshRequest((value) => value + 1); } else { setChecking(true); setSessionRequest((value) => value + 1); } }} />}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<PullRefreshControl refreshing={refreshing || checking} onRefresh={() => { if (mutationBusy || refreshing || checking) return; setError(""); if (token && viewerRole === "organization_admin") { setRefreshing(true); setRefreshRequest((value) => value + 1); } else { setChecking(true); setSessionRequest((value) => value + 1); } }} />}>
     <View style={styles.headerActions}>
       <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button">
         <Text style={styles.backText}>‹  Orqaga</Text>
       </Pressable>
-      {!!token && !checking && !error && <Pressable
+      {!!token && viewerRole === "organization_admin" && !checking && !error && <Pressable
         style={[styles.addButton, mutationBusy && styles.disabledButton]}
         onPress={() => setCreateRequest((value) => value + 1)}
         disabled={mutationBusy}
@@ -70,9 +75,13 @@ export default function StaffPage() {
     </View>
     <Text style={styles.eyebrow}>XODIMLAR</Text>
     <Text style={styles.title}>Xodimlar</Text>
-    <Text style={styles.subtitle}>Xodimlarni qidiring va hisoblarini boshqaring.</Text>
+    <Text style={styles.subtitle}>{viewerRole === "super_admin" ? "Barcha tashkilotlardagi xodimlar ro‘yxati." : "Xodimlarni qidiring va hisoblarini boshqaring."}</Text>
     {checking ? <View style={styles.center}><LoadingMark size={72} /></View> : error ?
-      <Text style={styles.error} accessibilityRole="alert">{error}</Text> : token ?
+      <Text style={styles.error} accessibilityRole="alert">{error}</Text> : token && viewerRole === "super_admin" ?
+        <View>{allStaff.length === 0 ? <Text style={styles.subtitle}>Xodim topilmadi.</Text> : allStaff.map((item) => <View style={styles.staffCard} key={item.id}>
+          <Text style={styles.staffName}>{item.name || item.login}</Text>
+          <Text style={styles.staffMeta}>{item.login} · {item.role === "yiguvchi" ? "Yig‘uvchi" : item.role === "sotuvchi" ? "Sotuvchi" : "Mahsulot menejeri"}</Text>
+        </View>)}</View> : token ?
         <StaffManagement token={token} onSessionExpired={handleSessionExpired} onBusyChange={setMutationBusy} onRequestDelete={setDeleteConfirmation} refreshRequest={refreshRequest} onRefreshComplete={onRefreshComplete} createRequest={createRequest} /> : null}
     </ScrollView>
   </FullScreenLoading>;
@@ -93,4 +102,7 @@ const styles = StyleSheet.create({
   subtitle: { color: "#627184", fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 24 },
   center: { alignItems: "center", paddingVertical: 48 },
   error: { color: "#C3333D", fontSize: 14 },
+  staffCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E9F0", borderRadius: 12, padding: 16, marginBottom: 10 },
+  staffName: { color: "#172536", fontSize: 16, fontWeight: "700" },
+  staffMeta: { color: "#627184", fontSize: 14, marginTop: 5 },
 });

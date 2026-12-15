@@ -22,7 +22,7 @@ export default function CatalogHome() {
         const result = await apiRequest<{ user: User }>("/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (result.user.role !== "super_admin" && result.user.role !== "product_creator") {
+        if (result.user.role !== "organization_admin" && result.user.role !== "product_creator") {
           router.replace("/");
           return;
         }
