@@ -41,6 +41,7 @@ import {
 import { createLoginCredentials } from "./authCredentials";
 import { toSessionUser, type SessionUser } from "./authMode";
 import { selectEmployeeMode } from "./authModeSession";
+import { getProductNotifications } from "./productNotifications";
 import { getMonthlyPaymentNotifications } from "./monthlyPaymentNotifications";
 import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import {
@@ -166,9 +167,10 @@ export default function App() {
   } | null>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [dueCallCount, setDueCallCount] = useState<number | null>(null);
-  const [outstandingMonthlyCount, setOutstandingMonthlyCount] = useState<
+  const [monthlyNotificationCount, setMonthlyNotificationCount] = useState<
     number | null
   >(null);
+  const [productUnreadCount, setProductUnreadCount] = useState<number | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
@@ -315,29 +317,30 @@ export default function App() {
       if (
         !user ||
         selectingMode ||
-        user.role === "product_creator" ||
         user.role === "super_admin"
       )
         return;
       let active = true;
-      async function loadMonthlyPayments() {
+      const canSeeMonthly = user.role !== "product_creator";
+      async function loadNotifications() {
         try {
           const token = await getStoredToken();
           if (!token) return;
-          const result = await getMonthlyPaymentNotifications(token, {
-            status: "all",
-            page: 1,
-            limit: 1,
-          });
-          if (active)
-            setOutstandingMonthlyCount(
-              result.counts.due + result.counts.partial,
-            );
+          const [products, monthly] = await Promise.allSettled([
+            getProductNotifications(token, { page: 1, limit: 1 }),
+            canSeeMonthly
+              ? getMonthlyPaymentNotifications(token, { status: "all", page: 1, limit: 1 })
+              : Promise.resolve(null),
+          ]);
+          if (!active) return;
+          setProductUnreadCount(products.status === "fulfilled" ? products.value.unreadCount : null);
+          setMonthlyNotificationCount(monthly.status === "fulfilled" && monthly.value
+            ? monthly.value.counts.due + monthly.value.counts.partial : null);
         } catch {
-          if (active) setOutstandingMonthlyCount(null);
+          if (active) { setMonthlyNotificationCount(null); setProductUnreadCount(null); }
         }
       }
-      void loadMonthlyPayments();
+      void loadNotifications();
       return () => {
         active = false;
       };
@@ -435,7 +438,8 @@ export default function App() {
       const selectedUser = await selectEmployeeMode(activeMode);
       setUser(selectedUser);
       setDueCallCount(null);
-      setOutstandingMonthlyCount(null);
+      setMonthlyNotificationCount(null);
+      setProductUnreadCount(null);
       setFailedAvatar(null);
       setDashboardRefreshKey((current) => current + 1);
       setModePickerOpen(false);
@@ -490,7 +494,8 @@ export default function App() {
       setModePickerOpen(false);
       setUser(null);
       setDueCallCount(null);
-      setOutstandingMonthlyCount(null);
+      setMonthlyNotificationCount(null);
+      setProductUnreadCount(null);
       setPassword("");
       setLogin(
         (user?.role === "super_admin" ? user.login : user?.phoneNumber) ||
@@ -785,13 +790,12 @@ export default function App() {
                 <Text style={styles.brand}>OsonNasiya</Text>
               </View>
               <View style={styles.headerActions}>
-                {user.role !== "product_creator" &&
-                  user.role !== "super_admin" && (
+                {user.role !== "super_admin" && (
                     <Pressable
                       style={styles.callIconButton}
-                      onPress={() => router.push("/monthly-payments" as Href)}
+                      onPress={() => router.push(user.role === "product_creator" ? "/notifications/products" as Href : "/monthly-payments")}
                       accessibilityRole="button"
-                      accessibilityLabel={`Shu oyning to‘lov bildirishnomalari${outstandingMonthlyCount !== null ? `, to‘lanmagan yoki qisman ${outstandingMonthlyCount} ta` : ""}`}
+                      accessibilityLabel={`Bildirishnomalar${monthlyNotificationCount !== null ? `, oylik to‘lovlar ${monthlyNotificationCount} ta` : ""}${productUnreadCount !== null ? `, mahsulot yangiliklari ${productUnreadCount} ta o‘qilmagan` : ""}`}
                     >
                       <SymbolView
                         name={{
@@ -802,16 +806,21 @@ export default function App() {
                         tintColor="#1677D2"
                         size={22}
                       />
-                      {outstandingMonthlyCount !== null &&
-                        outstandingMonthlyCount > 0 && (
+                      {monthlyNotificationCount !== null &&
+                        monthlyNotificationCount > 0 && (
                           <View style={styles.callBadge}>
                             <Text style={styles.callBadgeText}>
-                              {outstandingMonthlyCount > 99
+                              {monthlyNotificationCount > 99
                                 ? "99+"
-                                : outstandingMonthlyCount}
+                                : monthlyNotificationCount}
                             </Text>
                           </View>
                         )}
+                      {productUnreadCount !== null && productUnreadCount > 0 && (
+                        <View style={[styles.callBadge, styles.productNotificationBadge]}>
+                          <Text style={styles.callBadgeText}>{productUnreadCount > 99 ? "99+" : productUnreadCount}</Text>
+                        </View>
+                      )}
                     </Pressable>
                   )}
                 {user.role !== "product_creator" &&
@@ -1907,6 +1916,7 @@ const styles = StyleSheet.create({
     borderColor: "#F6F8FB",
   },
   callBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  productNotificationBadge: { top: undefined, bottom: -7, backgroundColor: "#7654B5" },
   signOutIconButton: {
     width: 46,
     height: 46,

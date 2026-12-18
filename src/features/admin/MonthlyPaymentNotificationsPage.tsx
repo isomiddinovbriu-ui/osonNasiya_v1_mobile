@@ -1,5 +1,6 @@
 import { getAuthSession, ApiError, type User } from "./api";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +12,7 @@ import {
 } from "./monthlyPaymentNotifications";
 import { formatMoneyWithUnits } from "./money";
 import { PullRefreshControl } from "./PullRefresh";
+import { getProductNotifications } from "./productNotifications";
 import { deleteStoredToken, getStoredToken } from "./session";
 import StaffFilterPicker from "./StaffFilterPicker";
 
@@ -53,11 +55,28 @@ export default function MonthlyPaymentNotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [productUnreadCount, setProductUnreadCount] = useState<number | null>(null);
 
   const expireSession = useCallback(async () => {
     await deleteStoredToken();
     router.replace("/");
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    void refreshKey;
+    let active = true;
+    void (async () => {
+      try {
+        const access = await getStoredToken();
+        if (!access) return;
+        const data = await getProductNotifications(access, { page: 1, limit: 1 });
+        if (active) setProductUnreadCount(data.unreadCount);
+      } catch {
+        if (active) setProductUnreadCount(null);
+      }
+    })();
+    return () => { active = false; };
+  }, [refreshKey]));
 
   useFocusEffect(useCallback(() => {
     void refreshKey;
@@ -106,6 +125,22 @@ export default function MonthlyPaymentNotificationsPage() {
     <Pressable onPress={() => router.back()} accessibilityRole="button"><Text style={styles.link}>‹ Bosh sahifa</Text></Pressable>
     <Text style={styles.title}>Oylik to‘lov bildirishnomalari</Text>
     <Text style={styles.muted}>Toshkent vaqti bo‘yicha oy boshidan hisoblanadi.</Text>
+    <Pressable
+      onPress={() => router.push("/notifications/products" as Href)}
+      style={({ pressed }) => [styles.productShortcut, pressed && styles.productShortcutPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`Mahsulot yangiliklari${productUnreadCount !== null ? `, ${productUnreadCount} ta o‘qilmagan` : ""}`}
+    >
+      <View style={styles.productShortcutIcon}>
+        <SymbolView name={{ ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" }} tintColor="#7654B5" size={23} />
+      </View>
+      <View style={styles.productShortcutCopy}>
+        <Text style={styles.productShortcutText}>Mahsulot yangiliklari</Text>
+        <Text style={styles.productShortcutHint}>{productUnreadCount ? `${productUnreadCount} ta o‘qilmagan xabar` : "Mahsulotlar haqidagi xabarlar"}</Text>
+      </View>
+      {!!productUnreadCount && <Text style={styles.productCount}>{productUnreadCount > 99 ? "99+" : productUnreadCount}</Text>}
+      <SymbolView name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} tintColor="#9B8CB3" size={18} />
+    </Pressable>
 
     <View style={styles.monthRow}>
       <Pressable style={styles.monthButton} onPress={() => changeMonth(-1)} accessibilityRole="button" accessibilityLabel="Oldingi oy"><Text style={styles.link}>‹</Text></Pressable>
@@ -153,6 +188,13 @@ export default function MonthlyPaymentNotificationsPage() {
 }
 
 const styles = StyleSheet.create({
+  productShortcut: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 78, padding: 14, borderWidth: 1, borderColor: "#E6E0F0", backgroundColor: "#FFFFFF", borderRadius: 16 },
+  productShortcutPressed: { backgroundColor: "#F8F4FF" },
+  productShortcutIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: "#F0EAFC", alignItems: "center", justifyContent: "center" },
+  productShortcutCopy: { flex: 1, minWidth: 0, gap: 4 },
+  productShortcutText: { color: "#172536", fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  productShortcutHint: { color: "#7C718D", fontSize: 12, lineHeight: 18 },
+  productCount: { color: "#FFFFFF", backgroundColor: "#7654B5", minWidth: 24, textAlign: "center", paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, fontSize: 12, fontWeight: "700", overflow: "hidden" },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   content: { paddingHorizontal: 18, gap: 13, maxWidth: 620, width: "100%", alignSelf: "center" },
   title: { color: "#172536", fontSize: 24, fontWeight: "800" },

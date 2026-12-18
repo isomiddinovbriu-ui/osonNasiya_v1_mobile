@@ -51,7 +51,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:auth": "node scripts/test-auth-mode.cjs"
+    "test:auth": "node scripts/test-auth-mode.cjs",
+    "test:notifications": "node scripts/test-product-notifications.cjs"
   },
   "private": true
 }
