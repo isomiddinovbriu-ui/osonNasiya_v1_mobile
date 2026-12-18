@@ -304,9 +304,7 @@ export default function CustomerCreatePage() {
     selectedProduct && !productListOpen ? [selectedProduct] : visibleProducts;
   const visibleRegions = regionSearch.trim() ? (regionResults ?? []) : regions;
   const displayedRegions =
-    selectedRegion && !regionListOpen
-      ? [selectedRegion]
-      : visibleRegions.slice(0, 5);
+    visibleRegions.slice(0, 5);
   const initialPayment = downPayment.trim() === "" ? 0 : parseMoney(downPayment);
   const priceAmount = parseMoney(totalPrice);
   const minimumSellingPrice = selectedProduct?.minSellingPrice ?? null;
@@ -575,6 +573,7 @@ export default function CustomerCreatePage() {
     targetStep = step,
   ) {
     setFormError(message);
+    if (target === "region") setRegionListOpen(true);
     if (step !== targetStep) {
       Keyboard.dismiss();
       setStep(targetStep);
@@ -1154,85 +1153,87 @@ export default function CustomerCreatePage() {
                             accessibilityRole="button"
                             accessibilityLabel="Yangi hudud yaratish"
                           >
-                            <View style={styles.addRegionIcon}>
-                              <SymbolView
-                                name={{
-                                  ios: "mappin",
-                                  android: "location_on",
-                                  web: "location_on",
-                                }}
-                                tintColor="#1677D2"
-                                size={25}
-                              />
-                              <View style={styles.addRegionBadge}>
-                                <Text style={styles.addRegionBadgeText}>+</Text>
-                              </View>
-                            </View>
+                            <SymbolView name={{ ios: "plus", android: "add", web: "add" }} tintColor="#1677D2" size={17} />
+                            <Text style={styles.addRegionText}>Yangi</Text>
                           </Pressable>
                         </View>
-                        <Field
-                          label="Hudud qidirish"
-                          inputRef={regionRef}
-                          value={regionSearch}
-                          onChangeText={(value) => {
-                            setRegionListOpen(true);
-                            setRegionSearch(value);
-                            setRegionResults(null);
-                            setRegionSearchError("");
-                          }}
-                          placeholder="Masalan: Toshkent"
-                          maxLength={100}
-                        />
-                        {regionListOpen && regionSearching && (
-                          <Text style={styles.hint}>Qidirilmoqda...</Text>
-                        )}
-                        {regionListOpen && !!regionSearchError && (
-                          <Text style={styles.error} accessibilityRole="alert">
-                            {regionSearchError}
-                          </Text>
-                        )}
                         <Text style={styles.label}>Hudud *</Text>
-                        {selectedRegion && (
-                          <Text style={styles.hint}>
-                            Tanlangan: {selectedRegion.name}
-                          </Text>
-                        )}
-                        <View style={styles.options}>
-                          {displayedRegions.map((item) => (
-                            <Option
-                              key={item.id}
-                              title={item.name}
-                              selected={regionId === item.id}
-                              onPress={() => {
-                                Keyboard.dismiss();
-                                setRegionId(item.id);
-                                setSelectedRegion(item);
-                                setRegionSearch("");
-                                setRegionResults(null);
-                                setRegionSearching(false);
-                                setRegionSearchError("");
-                                setRegionListOpen(false);
-                                setFormError("");
-                              }}
-                            />
-                          ))}
-                        </View>
-                        {regionListOpen && visibleRegions.length > 5 && (
-                          <Text style={styles.hint}>
-                            Ko‘proq natija uchun qidiruvni aniqlashtiring.
-                          </Text>
-                        )}
-                        {regionListOpen &&
-                          visibleRegions.length === 0 &&
-                          !regionSearching && (
-                          <Text style={styles.hint}>Hudud topilmadi.</Text>
-                          )}
-                        {selectedRegion && !regionListOpen && (
-                          <Action
-                            title="Boshqa hududni tanlash"
+                        {!regionListOpen ? (
+                          <Pressable
                             onPress={() => setRegionListOpen(true)}
-                            secondary
-                          />
+                            style={[styles.selectedRegionCard, !selectedRegion && styles.unselectedRegionCard]}
+                            accessibilityRole="button"
+                            accessibilityLabel={selectedRegion ? `Tanlangan hudud: ${selectedRegion.name}. O‘zgartirish` : "Hududni tanlash va qidirish"}
+                          >
+                            <View style={styles.selectedRegionIcon}><SymbolView name={{ ios: "mappin.and.ellipse", android: "location_on", web: "location_on" }} tintColor="#188064" size={23} /></View>
+                            <View style={styles.regionResultCopy}><Text style={styles.selectedRegionLabel}>{selectedRegion ? "Tanlangan hudud" : "Hudud tanlanmagan"}</Text><Text style={styles.selectedRegionName}>{selectedRegion?.name ?? "Hududni tanlang"}</Text></View>
+                            <SymbolView name={{ ios: "chevron.down", android: "expand_more", web: "expand_more" }} tintColor="#188064" size={21} />
+                          </Pressable>
+                        ) : (
+                          <View style={styles.regionPicker}>
+                            <View style={styles.regionSearchBox}>
+                              <SymbolView name={{ ios: "magnifyingglass", android: "search", web: "search" }} size={20} tintColor="#8B99AA" />
+                              <TextInput
+                                ref={regionRef}
+                                autoFocus
+                                value={regionSearch}
+                                onChangeText={(value) => {
+                                  setRegionListOpen(true);
+                                  setRegionSearch(value);
+                                  setRegionResults(null);
+                                  setRegionSearching(!!value.trim());
+                                  setRegionSearchError("");
+                                }}
+                                placeholder="Hudud nomini qidiring…"
+                                placeholderTextColor="#9AA6B5"
+                                maxLength={100}
+                                autoCorrect={false}
+                                style={styles.regionSearchInput}
+                                accessibilityLabel="Hudud nomini qidirish"
+                              />
+                              <Pressable
+                                onPress={() => {
+                                  Keyboard.dismiss();
+                                  setRegionListOpen(false);
+                                  setRegionSearch("");
+                                  setRegionResults(null);
+                                  setRegionSearching(false);
+                                  setRegionSearchError("");
+                                }}
+                                style={styles.closeRegionSearch}
+                                accessibilityRole="button"
+                                accessibilityLabel="Hudud tanlashni yopish"
+                              ><SymbolView name={{ ios: "xmark", android: "close", web: "close" }} size={19} tintColor="#627184" /></Pressable>
+                            </View>
+                            <View style={styles.regionResultsHeader}><Text style={styles.regionResultsHint} accessibilityLiveRegion="polite">{regionSearching ? "Hududlar qidirilmoqda…" : regionSearch.trim() ? `${visibleRegions.length} ta natija` : "Mavjud hududlar"}</Text></View>
+                            {!!regionSearchError && <Text style={styles.regionPickerError} accessibilityRole="alert">{regionSearchError}</Text>}
+                            {!regionSearching && displayedRegions.map((item) => (
+                              <Pressable
+                                key={item.id}
+                                style={({ pressed }) => [styles.regionResult, regionId === item.id && styles.regionResultSelected, pressed && styles.regionResultPressed]}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: regionId === item.id }}
+                                accessibilityLabel={item.name}
+                                onPress={() => {
+                                  Keyboard.dismiss();
+                                  setRegionId(item.id);
+                                  setSelectedRegion(item);
+                                  setRegionSearch("");
+                                  setRegionResults(null);
+                                  setRegionSearching(false);
+                                  setRegionSearchError("");
+                                  setRegionListOpen(false);
+                                  setFormError("");
+                                }}
+                              >
+                                <SymbolView name={{ ios: "mappin", android: "location_on", web: "location_on" }} size={19} tintColor={regionId === item.id ? "#188064" : "#8B99AA"} />
+                                <Text style={[styles.regionResultName, regionId === item.id && styles.regionResultNameSelected]}>{item.name}</Text>
+                                <SymbolView name={regionId === item.id ? { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" } : { ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={19} tintColor={regionId === item.id ? "#188064" : "#ABB6C4"} />
+                              </Pressable>
+                            ))}
+                            {!regionSearching && !regionSearchError && visibleRegions.length === 0 && <View style={styles.regionEmpty}><Text style={styles.regionEmptyTitle}>Hudud topilmadi</Text><Text style={styles.regionResultsHint}>Boshqa nom kiriting yoki yangi hudud yarating.</Text><Pressable onPress={() => { setNewRegionName(regionSearch.trim()); setRegionError(""); setRegionFormOpen(true); }} style={styles.regionEmptyAdd} accessibilityRole="button"><Text style={styles.addRegionText}>+ Yangi hudud yaratish</Text></Pressable></View>}
+                            {!regionSearching && visibleRegions.length > 5 && <Text style={styles.regionMoreHint}>Yana {visibleRegions.length - 5} ta hudud bor. Nomini yozib qidiring.</Text>}
+                          </View>
                         )}
                         <Text style={styles.label}>Mijoz manzili *</Text>
                         <Text style={styles.hint}>
@@ -1388,9 +1389,12 @@ export default function CustomerCreatePage() {
                               Oyiga taxminan {formatMoneyDigits(monthlyPayment)}{" "}
                               so‘mdan
                             </Text>
-                            <Text style={styles.monthlyWords}>
-                              {formatMoneyWithUnits(monthlyPayment)}
-                            </Text>
+                            <View style={styles.monthlyWordsBox}>
+                              <Text style={styles.monthlyWordsLabel}>Yozuvda</Text>
+                              <Text style={styles.monthlyWords}>
+                                {formatMoneyWithUnits(monthlyPayment)}
+                              </Text>
+                            </View>
                           </View>
                         )}
                         <Text style={styles.label}>Izoh</Text>
@@ -1776,40 +1780,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     marginBottom: 8,
   },
   regionHeaderTitle: { flexShrink: 1, marginBottom: 0 },
   addRegionButton: {
-    width: 44,
-    height: 44,
+    minHeight: 44,
+    paddingHorizontal: 11,
+    flexDirection: "row",
+    gap: 5,
     borderRadius: 11,
     backgroundColor: "#EAF4FF",
     alignItems: "center",
     justifyContent: "center",
   },
-  addRegionIcon: {
-    width: 25,
-    height: 25,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addRegionBadge: {
-    position: "absolute",
-    top: 4,
-    left: 7,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addRegionBadgeText: {
-    color: "#1677D2",
-    fontSize: 11,
-    fontWeight: "800",
-    lineHeight: 12,
-  },
+  addRegionText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
+  regionPicker: { borderWidth: 1, borderColor: "#DDE5EE", borderRadius: 14, overflow: "hidden", backgroundColor: "#FFFFFF", marginBottom: 6 },
+  regionSearchBox: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 13, paddingRight: 4, backgroundColor: "#F7F9FC", borderBottomWidth: 1, borderBottomColor: "#E5EBF2" },
+  regionSearchInput: { flex: 1, minWidth: 0, color: "#172536", fontSize: 15, paddingVertical: 13 },
+  closeRegionSearch: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  regionResultsHeader: { paddingHorizontal: 14, paddingVertical: 10 },
+  regionResultsHint: { color: "#7C899B", fontSize: 12, lineHeight: 18 },
+  regionPickerError: { color: "#C3333D", fontSize: 13, lineHeight: 20, paddingHorizontal: 14, paddingBottom: 12 },
+  regionResult: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#EDF1F5" },
+  regionResultSelected: { backgroundColor: "#ECF8F1" },
+  regionResultPressed: { opacity: 0.65 },
+  regionResultName: { flex: 1, color: "#34445A", fontSize: 15, lineHeight: 22, fontWeight: "600" },
+  regionResultNameSelected: { color: "#188064" },
+  regionResultCopy: { flex: 1, minWidth: 0, gap: 4 },
+  selectedRegionCard: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 14, borderRadius: 14, backgroundColor: "#ECF8F1", borderWidth: 1, borderColor: "#C7E8D6", marginBottom: 6 },
+  unselectedRegionCard: { backgroundColor: "#F7F9FC", borderColor: "#DDE5EE" },
+  selectedRegionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#D9F1E4", alignItems: "center", justifyContent: "center" },
+  selectedRegionLabel: { color: "#50816A", fontSize: 12, fontWeight: "600" },
+  selectedRegionName: { color: "#176B4A", fontSize: 16, lineHeight: 23, fontWeight: "700" },
+  regionEmpty: { paddingHorizontal: 14, paddingVertical: 18, gap: 8 },
+  regionEmptyTitle: { color: "#34445A", fontSize: 14, fontWeight: "700" },
+  regionEmptyAdd: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  regionMoreHint: { color: "#7C899B", fontSize: 12, lineHeight: 18, padding: 14, backgroundColor: "#F7F9FC" },
   progress: { flexDirection: "row", gap: 6, marginBottom: 18 },
   progressSegment: {
     flex: 1,
@@ -1842,16 +1849,20 @@ const styles = StyleSheet.create({
   },
   monthlyPreview: {
     backgroundColor: "#EAF4FF",
-    borderRadius: 12,
-    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#D4E7FC",
+    padding: 16,
     marginTop: 12,
   },
-  monthlyAmount: { color: "#172536", fontSize: 16, fontWeight: "800" },
+  monthlyAmount: { color: "#172536", fontSize: 16, lineHeight: 24, fontWeight: "800" },
+  monthlyWordsBox: { backgroundColor: "#FFFFFF", borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, marginTop: 11, borderWidth: 1, borderColor: "#DCEAF9", gap: 4 },
+  monthlyWordsLabel: { color: "#7C899B", fontSize: 11, fontWeight: "600" },
   monthlyWords: {
-    color: "#627184",
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 4,
+    color: "#245884",
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: "600",
   },
   list: { gap: 8, marginTop: 14 },
   label: {

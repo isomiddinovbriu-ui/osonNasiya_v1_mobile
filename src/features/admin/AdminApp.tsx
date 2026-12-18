@@ -26,9 +26,9 @@ import AvatarImage from "./AvatarImage";
 import CatalogMenu from "./CatalogMenu";
 import DashboardStats from "./DashboardStats";
 import EmployeeModePicker from "./EmployeeModePicker";
+import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
-import FullScreenLoading from "./FullScreenLoading";
 import {
   API_URL,
   ApiError,
@@ -41,9 +41,11 @@ import {
 import { createLoginCredentials } from "./authCredentials";
 import { toSessionUser, type SessionUser } from "./authMode";
 import { selectEmployeeMode } from "./authModeSession";
-import { getProductNotifications } from "./productNotifications";
 import { getMonthlyPaymentNotifications } from "./monthlyPaymentNotifications";
 import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
+import { getProductNotifications } from "./productNotifications";
+import { getRegionNotifications } from "./regionNotifications";
+import { getCustomerNotifications } from "./customerNotifications";
 import {
   getRememberedLogin,
   rememberLogin,
@@ -170,7 +172,11 @@ export default function App() {
   const [monthlyNotificationCount, setMonthlyNotificationCount] = useState<
     number | null
   >(null);
-  const [productUnreadCount, setProductUnreadCount] = useState<number | null>(null);
+  const [productUnreadCount, setProductUnreadCount] = useState<number | null>(
+    null,
+  );
+  const [regionUnreadCount, setRegionUnreadCount] = useState<number | null>(null);
+  const [customerUnreadCount, setCustomerUnreadCount] = useState<number | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
@@ -314,30 +320,43 @@ export default function App() {
 
   useFocusEffect(
     useCallback(() => {
-      if (
-        !user ||
-        selectingMode ||
-        user.role === "super_admin"
-      )
-        return;
+      if (!user || selectingMode || user.role === "super_admin") return;
       let active = true;
       const canSeeMonthly = user.role !== "product_creator";
       async function loadNotifications() {
         try {
           const token = await getStoredToken();
           if (!token) return;
-          const [products, monthly] = await Promise.allSettled([
+          const [products, monthly, regions, customers] = await Promise.allSettled([
             getProductNotifications(token, { page: 1, limit: 1 }),
             canSeeMonthly
-              ? getMonthlyPaymentNotifications(token, { status: "all", page: 1, limit: 1 })
+              ? getMonthlyPaymentNotifications(token, {
+                  status: "all",
+                  page: 1,
+                  limit: 1,
+                })
               : Promise.resolve(null),
+            getRegionNotifications(token, { page: 1, limit: 1 }),
+            getCustomerNotifications(token, { page: 1, limit: 1 }),
           ]);
           if (!active) return;
-          setProductUnreadCount(products.status === "fulfilled" ? products.value.unreadCount : null);
-          setMonthlyNotificationCount(monthly.status === "fulfilled" && monthly.value
-            ? monthly.value.counts.due + monthly.value.counts.partial : null);
+          setProductUnreadCount(
+            products.status === "fulfilled" ? products.value.unreadCount : null,
+          );
+          setRegionUnreadCount(regions.status === "fulfilled" ? regions.value.unreadCount : null);
+          setCustomerUnreadCount(customers.status === "fulfilled" ? customers.value.unreadCount : null);
+          setMonthlyNotificationCount(
+            monthly.status === "fulfilled" && monthly.value
+              ? monthly.value.counts.due + monthly.value.counts.partial
+              : null,
+          );
         } catch {
-          if (active) { setMonthlyNotificationCount(null); setProductUnreadCount(null); }
+          if (active) {
+            setMonthlyNotificationCount(null);
+            setProductUnreadCount(null);
+            setRegionUnreadCount(null);
+            setCustomerUnreadCount(null);
+          }
         }
       }
       void loadNotifications();
@@ -440,6 +459,8 @@ export default function App() {
       setDueCallCount(null);
       setMonthlyNotificationCount(null);
       setProductUnreadCount(null);
+      setRegionUnreadCount(null);
+      setCustomerUnreadCount(null);
       setFailedAvatar(null);
       setDashboardRefreshKey((current) => current + 1);
       setModePickerOpen(false);
@@ -496,6 +517,8 @@ export default function App() {
       setDueCallCount(null);
       setMonthlyNotificationCount(null);
       setProductUnreadCount(null);
+      setRegionUnreadCount(null);
+      setCustomerUnreadCount(null);
       setPassword("");
       setLogin(
         (user?.role === "super_admin" ? user.login : user?.phoneNumber) ||
@@ -671,7 +694,7 @@ export default function App() {
         ? [
             {
               title: "To‘lov tahrirlari",
-              shortTitle: "Bildirishnomala`r`",
+              shortTitle: "Bildirishnomalar",
               href: "/payment-edit-notifications" as Href,
               icon: {
                 ios: "bell",
@@ -720,6 +743,7 @@ export default function App() {
             },
           ]
         : []),
+      { title: "Hududlar boshqaruvi", shortTitle: "Hududlar", href: "/regions" as Href, icon: { ios: "map", android: "map", web: "map" } as const },
       ...(user.role === "super_admin"
         ? [
             {
@@ -773,29 +797,35 @@ export default function App() {
     const appearance = roleAppearance[user.role];
     return (
       <FullScreenLoading active={refreshing} message="Yangilanmoqda…">
-      <View style={styles.root}>
-        <StatusBar style="dark" />
-        <BlurTargetView ref={blurTargetRef} style={styles.contentLayer}>
-          <View
-            style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}
-          >
-            <View style={styles.homeHeader}>
-              <View style={styles.brandRow}>
-                <Image
-                  source={require("../../../assets/images/brand-mark.png")}
-                  style={styles.brandLogo}
-                  contentFit="contain"
-                  accessibilityLabel="OsonNasiya logosi"
-                />
-                <Text style={styles.brand}>OsonNasiya</Text>
-              </View>
-              <View style={styles.headerActions}>
-                {user.role !== "super_admin" && (
+        <View style={styles.root}>
+          <StatusBar style="dark" />
+          <BlurTargetView ref={blurTargetRef} style={styles.contentLayer}>
+            <View
+              style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}
+            >
+              <View style={styles.homeHeader}>
+                <View style={styles.brandRow}>
+                  <Image
+                    source={require("../../../assets/images/brand-mark.png")}
+                    style={styles.brandLogo}
+                    contentFit="contain"
+                    accessibilityLabel="OsonNasiya logosi"
+                  />
+                  <Text style={styles.brand}>OsonNasiya</Text>
+                </View>
+                <View style={styles.headerActions}>
+                  {user.role !== "super_admin" && (
                     <Pressable
                       style={styles.callIconButton}
-                      onPress={() => router.push(user.role === "product_creator" ? "/notifications/products" as Href : "/monthly-payments")}
+                      onPress={() =>
+                        router.push(
+                          user.role === "product_creator"
+                            ? ("/notifications/products" as Href)
+                            : "/monthly-payments",
+                        )
+                      }
                       accessibilityRole="button"
-                      accessibilityLabel={`Bildirishnomalar${monthlyNotificationCount !== null ? `, oylik to‘lovlar ${monthlyNotificationCount} ta` : ""}${productUnreadCount !== null ? `, mahsulot yangiliklari ${productUnreadCount} ta o‘qilmagan` : ""}`}
+                      accessibilityLabel={`Bildirishnomalar${monthlyNotificationCount !== null ? `, oylik to‘lovlar ${monthlyNotificationCount} ta` : ""}${productUnreadCount !== null ? `, mahsulot yangiliklari ${productUnreadCount} ta o‘qilmagan` : ""}${regionUnreadCount !== null ? `, hudud yangiliklari ${regionUnreadCount} ta o‘qilmagan` : ""}${customerUnreadCount !== null ? `, mijoz yangiliklari ${customerUnreadCount} ta o‘qilmagan` : ""}`}
                     >
                       <SymbolView
                         name={{
@@ -816,312 +846,369 @@ export default function App() {
                             </Text>
                           </View>
                         )}
-                      {productUnreadCount !== null && productUnreadCount > 0 && (
-                        <View style={[styles.callBadge, styles.productNotificationBadge]}>
-                          <Text style={styles.callBadgeText}>{productUnreadCount > 99 ? "99+" : productUnreadCount}</Text>
+                      {productUnreadCount !== null &&
+                        productUnreadCount > 0 && (
+                          <View
+                            style={[
+                              styles.callBadge,
+                              styles.productNotificationBadge,
+                            ]}
+                          >
+                            <Text style={styles.callBadgeText}>
+                              {productUnreadCount > 99
+                                ? "99+"
+                                : productUnreadCount}
+                            </Text>
+                          </View>
+                        )}
+                      {regionUnreadCount !== null && regionUnreadCount > 0 && (
+                        <View style={[styles.callBadge, styles.regionNotificationBadge]}>
+                          <Text style={styles.callBadgeText}>{regionUnreadCount > 99 ? "99+" : regionUnreadCount}</Text>
+                        </View>
+                      )}
+                      {customerUnreadCount !== null && customerUnreadCount > 0 && (
+                        <View style={[styles.callBadge, styles.customerNotificationBadge]}>
+                          <Text style={styles.callBadgeText}>{customerUnreadCount > 99 ? "99+" : customerUnreadCount}</Text>
                         </View>
                       )}
                     </Pressable>
                   )}
-                {user.role !== "product_creator" &&
-                  user.role !== "super_admin" && (
-                    <Pressable
-                      style={styles.callIconButton}
-                      onPress={() => router.push("/contacts")}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Aloqalar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
-                    >
-                      <SymbolView
-                        name={{
-                          ios: "phone.fill",
-                          android: "call",
-                          web: "call",
-                        }}
-                        tintColor="#1677D2"
-                        size={22}
-                      />
-                      {dueCallCount !== null && dueCallCount > 0 && (
-                        <View style={styles.callBadge}>
-                          <Text style={styles.callBadgeText}>
-                            {dueCallCount > 99 ? "99+" : dueCallCount}
-                          </Text>
-                        </View>
-                      )}
-                    </Pressable>
-                  )}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.signOutIconButton,
-                    pressed && styles.signOutIconButtonPressed,
-                  ]}
-                  onPress={() => setConfirmSignOut(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Akkauntdan chiqish"
-                >
-                  <SymbolView
-                    name={{
-                      ios: "rectangle.portrait.and.arrow.right",
-                      android: "logout",
-                      web: "logout",
-                    }}
-                    tintColor="#C3333D"
-                    size={23}
-                  />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-          <ScrollView
-            ref={homeScrollRef}
-            style={styles.home}
-            contentContainerStyle={styles.homeContent}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <PullRefreshControl
-                refreshing={refreshing}
-                onRefresh={() => {
-                  void refreshSession();
-                }}
-              />
-            }
-          >
-            {!!error && (
-              <Text style={styles.error} accessibilityRole="alert">
-                {error}
-              </Text>
-            )}
-            <View style={styles.homeIntro}>
-              {profileImage && failedAvatar !== avatarKey ? (
-                <AvatarImage
-                  uri={profileImage}
-                  style={styles.avatarImage}
-                  contentFit="cover"
-                  onError={() => setFailedAvatar(avatarKey)}
-                  accessibilityLabel={`${user.name || user.login} avatari`}
-                />
-              ) : (
-                <View
-                  style={[
-                    styles.roleIcon,
-                    { backgroundColor: appearance.background },
-                  ]}
-                >
-                  <SymbolView
-                    name={appearance.icon}
-                    tintColor={appearance.color}
-                    size={27}
-                  />
-                </View>
-              )}
-              <View style={styles.homeIntroText}>
-                <Text style={styles.homeGreeting}>
-                  Salom, {user.name || user.login}
-                </Text>
-                {user.accountRole === "employee" ? (
-                  <>
-                    <View style={[styles.currentRoleBadge, { backgroundColor: appearance.background }]}>
-                      <SymbolView name={appearance.icon} tintColor={appearance.color} size={16} />
-                      <Text style={styles.currentRoleText}>Joriy rol: {appearance.label}</Text>
-                    </View>
-                    {organizationInfo && organizationInfo.id === user.organizationId && (
-                      <Text style={styles.homeRole}>{organizationInfo.name}</Text>
+                  {user.role !== "product_creator" &&
+                    user.role !== "super_admin" && (
+                      <Pressable
+                        style={styles.callIconButton}
+                        onPress={() => router.push("/contacts")}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Aloqalar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
+                      >
+                        <SymbolView
+                          name={{
+                            ios: "phone.fill",
+                            android: "call",
+                            web: "call",
+                          }}
+                          tintColor="#1677D2"
+                          size={22}
+                        />
+                        {dueCallCount !== null && dueCallCount > 0 && (
+                          <View style={styles.callBadge}>
+                            <Text style={styles.callBadgeText}>
+                              {dueCallCount > 99 ? "99+" : dueCallCount}
+                            </Text>
+                          </View>
+                        )}
+                      </Pressable>
                     )}
-                  </>
-                ) : (
-                  <Text style={styles.homeRole}>
-                    {organizationInfo && organizationInfo.id === user.organizationId
-                      ? `${appearance.label} · ${organizationInfo.name}`
-                      : appearance.label}
-                  </Text>
-                )}
-              </View>
-            </View>
-            {user.accountRole === "employee" && (
-              <Pressable
-                style={styles.modeSwitch}
-                accessibilityRole="button"
-                accessibilityLabel={`Joriy rol: ${appearance.label}. Boshqa rolga o‘tish`}
-                onPress={() => {
-                  setError("");
-                  setModePickerOpen(true);
-                }}
-              >
-                <SymbolView
-                  name={{
-                    ios: "arrow.triangle.2.circlepath",
-                    android: "swap_horiz",
-                    web: "swap_horiz",
-                  }}
-                  tintColor="#1677D2"
-                  size={20}
-                />
-                <Text style={styles.modeSwitchText}>Boshqa rolga o‘tish</Text>
-                <SymbolView
-                  name={{
-                    ios: "chevron.right",
-                    android: "chevron_right",
-                    web: "chevron_right",
-                  }}
-                  tintColor="#1677D2"
-                  size={18}
-                />
-              </Pressable>
-            )}
-            {user.role === "org_admin" && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.staffShortcut,
-                  pressed && styles.staffShortcutPressed,
-                ]}
-                onPress={() => router.push("/staff")}
-                accessibilityRole="button"
-                accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
-              >
-                <View style={styles.staffShortcutIcon}>
-                  <SymbolView
-                    name={{
-                      ios: "person.2.fill",
-                      android: "groups",
-                      web: "groups",
-                    }}
-                    tintColor="#FFFFFF"
-                    size={26}
-                  />
-                </View>
-                <View style={styles.staffShortcutText}>
-                  <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
-                  <Text style={styles.staffShortcutDescription}>
-                    Xodim qo‘shish va boshqarish
-                  </Text>
-                </View>
-                <SymbolView
-                  name={{
-                    ios: "chevron.right",
-                    android: "chevron_right",
-                    web: "chevron_right",
-                  }}
-                  tintColor="#FFFFFF"
-                  size={21}
-                />
-              </Pressable>
-            )}
-            {user.role === "product_creator" && <CatalogMenu />}
-            {user.role !== "product_creator" && (
-              <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
-            )}
-          </ScrollView>
-          <View
-            style={[
-              styles.homeDock,
-              { paddingBottom: Math.max(insets.bottom, 8) },
-            ]}
-          >
-            <View style={styles.homeDockHeading}>
-              <Text style={styles.homeDockTitle}>Bo‘limlar</Text>
-              {homeActions.length > 4 && (
-                <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>
-              )}
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.homeDockContent,
-                homeActions.length === 1 && styles.homeDockContentCentered,
-              ]}
-            >
-              {user.role !== "product_creator" && (
-                <Pressable
-                  style={styles.homeDockItem}
-                  onPress={() =>
-                    homeScrollRef.current?.scrollTo({ y: 0, animated: true })
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Statistika, bosh sahifa"
-                  accessibilityState={{ selected: true }}
-                >
-                  <View
-                    style={[styles.homeDockIcon, styles.homeDockIconSelected]}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.signOutIconButton,
+                      pressed && styles.signOutIconButtonPressed,
+                    ]}
+                    onPress={() => setConfirmSignOut(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Akkauntdan chiqish"
                   >
                     <SymbolView
                       name={{
-                        ios: "chart.bar.fill",
-                        android: "bar_chart",
-                        web: "bar_chart",
+                        ios: "rectangle.portrait.and.arrow.right",
+                        android: "logout",
+                        web: "logout",
                       }}
-                      tintColor="#FFFFFF"
-                      size={22}
+                      tintColor="#C3333D"
+                      size={23}
                     />
-                  </View>
-                  <Text
-                    style={[styles.homeDockLabel, styles.homeDockLabelSelected]}
-                  >
-                    Statistika
-                  </Text>
-                </Pressable>
-              )}
-              {homeActions.map((action) => (
-                <Pressable
-                  key={action.title}
-                  style={styles.homeDockItem}
-                  onPress={() => router.push(action.href)}
-                  accessibilityRole="button"
-                  accessibilityLabel={action.title}
-                >
-                  <View style={styles.homeDockIcon}>
-                    <SymbolView
-                      name={action.icon}
-                      tintColor="#1677D2"
-                      size={21}
-                    />
-                  </View>
-                  <Text style={styles.homeDockLabel} numberOfLines={2}>
-                    {action.shortTitle ?? action.title}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </BlurTargetView>
-        {confirmSignOut && (
-          <View style={styles.signOutOverlay} accessibilityViewIsModal>
-            <BlurView
-              blurTarget={blurTargetRef}
-              blurMethod="dimezisBlurView"
-              intensity={75}
-              tint="light"
-              style={StyleSheet.absoluteFill}
-            />
-            <Pressable
-              style={styles.signOutScrim}
-              onPress={() => setConfirmSignOut(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Chiqish oynasini yopish"
-            />
-            <View style={styles.signOutCard}>
-              <Text style={styles.signOutTitle}>
-                Akkauntdan chiqmoqchimisiz?
-              </Text>
-              <View style={styles.signOutActions}>
-                <Pressable
-                  style={[styles.signOutAction, styles.cancelAction]}
-                  onPress={() => setConfirmSignOut(false)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.signOutActionText}>Yo‘q</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.signOutAction, styles.confirmAction]}
-                  onPress={() => void signOut()}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.signOutActionText}>Ha</Text>
-                </Pressable>
+                  </Pressable>
+                </View>
               </View>
             </View>
-          </View>
-        )}
-      </View>
+            <ScrollView
+              ref={homeScrollRef}
+              style={styles.home}
+              contentContainerStyle={styles.homeContent}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={
+                <PullRefreshControl
+                  refreshing={refreshing}
+                  onRefresh={() => {
+                    void refreshSession();
+                  }}
+                />
+              }
+            >
+              {!!error && (
+                <Text style={styles.error} accessibilityRole="alert">
+                  {error}
+                </Text>
+              )}
+              <View style={styles.homeIntro}>
+                {profileImage && failedAvatar !== avatarKey ? (
+                  <AvatarImage
+                    uri={profileImage}
+                    style={styles.avatarImage}
+                    contentFit="cover"
+                    onError={() => setFailedAvatar(avatarKey)}
+                    accessibilityLabel={`${user.name || user.login} avatari`}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.roleIcon,
+                      { backgroundColor: appearance.background },
+                    ]}
+                  >
+                    <SymbolView
+                      name={appearance.icon}
+                      tintColor={appearance.color}
+                      size={27}
+                    />
+                  </View>
+                )}
+                <View style={styles.homeIntroText}>
+                  <Text style={styles.homeGreeting}>
+                    Salom, {user.name || user.login}
+                  </Text>
+                  {user.accountRole === "employee" ? (
+                    <>
+                      <View
+                        style={[
+                          styles.currentRoleBadge,
+                          { backgroundColor: appearance.background },
+                        ]}
+                      >
+                        <SymbolView
+                          name={appearance.icon}
+                          tintColor={appearance.color}
+                          size={16}
+                        />
+                        <Text style={styles.currentRoleText}>
+                          Joriy rol: {appearance.label}
+                        </Text>
+                      </View>
+                      {organizationInfo &&
+                        organizationInfo.id === user.organizationId && (
+                          <Text style={styles.homeRole}>
+                            {organizationInfo.name}
+                          </Text>
+                        )}
+                    </>
+                  ) : (
+                    <Text style={styles.homeRole}>
+                      {organizationInfo &&
+                      organizationInfo.id === user.organizationId
+                        ? `${appearance.label} · ${organizationInfo.name}`
+                        : appearance.label}
+                    </Text>
+                  )}
+                </View>
+              </View>
+              {user.role === "sotuvchi" && (
+                <Pressable
+                  onPress={() => router.push("/customers/new")}
+                  style={({ pressed }) => [styles.newCustomerShortcut, pressed && styles.newCustomerShortcutPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Yangi mijoz qo‘shish va nasiya savdosini yaratish"
+                >
+                  <View style={styles.newCustomerIcon}>
+                    <SymbolView name={{ ios: "person.badge.plus", android: "person_add", web: "person_add" }} tintColor="#FFFFFF" size={29} />
+                  </View>
+                  <View style={styles.newCustomerCopy}>
+                    <Text style={styles.newCustomerTitle}>Yangi mijoz</Text>
+                    <Text style={styles.newCustomerHint}>Mijoz va nasiya savdosini yaratish</Text>
+                  </View>
+                  <View style={styles.newCustomerArrow}>
+                    <SymbolView name={{ ios: "arrow.right", android: "arrow_forward", web: "arrow_forward" }} tintColor="#1677D2" size={20} />
+                  </View>
+                </Pressable>
+              )}
+              {user.accountRole === "employee" && (
+                <Pressable
+                  style={styles.modeSwitch}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Joriy rol: ${appearance.label}. Boshqa rolga o‘tish`}
+                  onPress={() => {
+                    setError("");
+                    setModePickerOpen(true);
+                  }}
+                >
+                  <SymbolView
+                    name={{
+                      ios: "arrow.triangle.2.circlepath",
+                      android: "swap_horiz",
+                      web: "swap_horiz",
+                    }}
+                    tintColor="#1677D2"
+                    size={20}
+                  />
+                  <Text style={styles.modeSwitchText}>Boshqa rolga o‘tish</Text>
+                  <SymbolView
+                    name={{
+                      ios: "chevron.right",
+                      android: "chevron_right",
+                      web: "chevron_right",
+                    }}
+                    tintColor="#1677D2"
+                    size={18}
+                  />
+                </Pressable>
+              )}
+              {user.role === "org_admin" && (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.staffShortcut,
+                    pressed && styles.staffShortcutPressed,
+                  ]}
+                  onPress={() => router.push("/staff")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
+                >
+                  <View style={styles.staffShortcutIcon}>
+                    <SymbolView
+                      name={{
+                        ios: "person.2.fill",
+                        android: "groups",
+                        web: "groups",
+                      }}
+                      tintColor="#FFFFFF"
+                      size={26}
+                    />
+                  </View>
+                  <View style={styles.staffShortcutText}>
+                    <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
+                    <Text style={styles.staffShortcutDescription}>
+                      Xodim qo‘shish va boshqarish
+                    </Text>
+                  </View>
+                  <SymbolView
+                    name={{
+                      ios: "chevron.right",
+                      android: "chevron_right",
+                      web: "chevron_right",
+                    }}
+                    tintColor="#FFFFFF"
+                    size={21}
+                  />
+                </Pressable>
+              )}
+              {user.role === "product_creator" && <CatalogMenu />}
+              {user.role !== "product_creator" && (
+                <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
+              )}
+            </ScrollView>
+            <View
+              style={[
+                styles.homeDock,
+                { paddingBottom: Math.max(insets.bottom, 8) },
+              ]}
+            >
+              <View style={styles.homeDockHeading}>
+                <Text style={styles.homeDockTitle}>Bo‘limlar</Text>
+                {homeActions.length > 4 && (
+                  <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>
+                )}
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[
+                  styles.homeDockContent,
+                  homeActions.length === 1 && styles.homeDockContentCentered,
+                ]}
+              >
+                {user.role !== "product_creator" && (
+                  <Pressable
+                    style={styles.homeDockItem}
+                    onPress={() =>
+                      homeScrollRef.current?.scrollTo({ y: 0, animated: true })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel="Statistika, bosh sahifa"
+                    accessibilityState={{ selected: true }}
+                  >
+                    <View
+                      style={[styles.homeDockIcon, styles.homeDockIconSelected]}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "chart.bar.fill",
+                          android: "bar_chart",
+                          web: "bar_chart",
+                        }}
+                        tintColor="#FFFFFF"
+                        size={22}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.homeDockLabel,
+                        styles.homeDockLabelSelected,
+                      ]}
+                    >
+                      Statistika
+                    </Text>
+                  </Pressable>
+                )}
+                {homeActions.map((action) => (
+                  <Pressable
+                    key={action.title}
+                    style={styles.homeDockItem}
+                    onPress={() => router.push(action.href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.title}
+                  >
+                    <View style={styles.homeDockIcon}>
+                      <SymbolView
+                        name={action.icon}
+                        tintColor="#1677D2"
+                        size={21}
+                      />
+                    </View>
+                    <Text style={styles.homeDockLabel} numberOfLines={2}>
+                      {action.shortTitle ?? action.title}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </BlurTargetView>
+          {confirmSignOut && (
+            <View style={styles.signOutOverlay} accessibilityViewIsModal>
+              <BlurView
+                blurTarget={blurTargetRef}
+                blurMethod="dimezisBlurView"
+                intensity={75}
+                tint="light"
+                style={StyleSheet.absoluteFill}
+              />
+              <Pressable
+                style={styles.signOutScrim}
+                onPress={() => setConfirmSignOut(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Chiqish oynasini yopish"
+              />
+              <View style={styles.signOutCard}>
+                <Text style={styles.signOutTitle}>
+                  Akkauntdan chiqmoqchimisiz?
+                </Text>
+                <View style={styles.signOutActions}>
+                  <Pressable
+                    style={[styles.signOutAction, styles.cancelAction]}
+                    onPress={() => setConfirmSignOut(false)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.signOutActionText}>Yo‘q</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.signOutAction, styles.confirmAction]}
+                    onPress={() => void signOut()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.signOutActionText}>Ha</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
       </FullScreenLoading>
     );
   }
@@ -1535,7 +1622,9 @@ export default function App() {
             accessibilityLabel={refreshing ? "Yangilanmoqda" : "Kirilmoqda"}
           >
             <LoadingMark size={118} />
-            <Text style={styles.loadingTitle}>{refreshing ? "Yangilanmoqda…" : "Kirilmoqda..."}</Text>
+            <Text style={styles.loadingTitle}>
+              {refreshing ? "Yangilanmoqda…" : "Kirilmoqda..."}
+            </Text>
             <Text style={styles.loadingHint}>Iltimos, kuting</Text>
           </View>
         </View>
@@ -1916,7 +2005,13 @@ const styles = StyleSheet.create({
     borderColor: "#F6F8FB",
   },
   callBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
-  productNotificationBadge: { top: undefined, bottom: -7, backgroundColor: "#7654B5" },
+  productNotificationBadge: {
+    top: undefined,
+    bottom: -7,
+    backgroundColor: "#7654B5",
+  },
+  regionNotificationBadge: { top: undefined, right: undefined, bottom: -7, left: -7, backgroundColor: "#188064" },
+  customerNotificationBadge: { right: undefined, left: -7, backgroundColor: "#B9681B" },
   signOutIconButton: {
     width: 46,
     height: 46,
@@ -2004,6 +2099,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 18,
   },
+  newCustomerShortcut: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 108, padding: 18, borderRadius: 20, backgroundColor: "#1677D2", marginBottom: 16, borderWidth: 1, borderColor: "#126BC1" },
+  newCustomerShortcutPressed: { backgroundColor: "#1265B5" },
+  newCustomerIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  newCustomerCopy: { flex: 1, minWidth: 0, gap: 6 },
+  newCustomerTitle: { color: "#FFFFFF", fontSize: 22, lineHeight: 28, fontWeight: "800" },
+  newCustomerHint: { color: "#E1EFFF", fontSize: 12, lineHeight: 18 },
+  newCustomerArrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   modeSwitchText: {
     flex: 1,
     color: "#1677D2",
@@ -2019,8 +2121,24 @@ const styles = StyleSheet.create({
   homeIntroText: { flex: 1 },
   homeGreeting: { color: "#172536", fontSize: 21, fontWeight: "800" },
   homeRole: { color: "#627184", fontSize: 14, marginTop: 6 },
-  currentRoleBadge: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", maxWidth: "100%", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, marginTop: 8 },
-  currentRoleText: { color: "#172536", fontSize: 13, lineHeight: 18, fontWeight: "600", flexShrink: 1 },
+  currentRoleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    marginTop: 8,
+  },
+  currentRoleText: {
+    color: "#172536",
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
   staffShortcut: {
     flexDirection: "row",
     alignItems: "center",

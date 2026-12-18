@@ -7,6 +7,7 @@ import { ApiError, getAuthSession } from "./api";
 import { formatDate } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
+import NotificationShortcuts from "./NotificationShortcuts";
 import {
   getProductNotifications,
   markAllProductNotificationsRead,
@@ -133,6 +134,7 @@ export default function ProductNotificationsPage() {
           refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={refresh} />}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListHeaderComponent={<View style={styles.listHeader}>
+            <NotificationShortcuts exclude="products" refreshKey={refreshKey} />
             <View style={styles.filters}>{filters.map((option) => <Pressable key={option.value} disabled={actionBusy} onPress={() => { setFilter(option.value); setPage(1); }} style={[styles.filter, filter === option.value && styles.filterSelected]} accessibilityRole="radio" accessibilityState={{ selected: filter === option.value }}><Text style={[styles.filterText, filter === option.value && styles.filterTextSelected]}>{option.label}</Text></Pressable>)}</View>
             <View style={styles.summaryRow}>
               <Text style={styles.muted}>Jami: {result?.total ?? 0}</Text>

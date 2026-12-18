@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { apiRequest, type EmployeeMode } from "./api";
 
 export type ProductNotification = {
   id: string;
@@ -13,6 +13,7 @@ export type ProductNotification = {
   createdAt: string;
   is_read: boolean;
   readAt: string | null;
+  recipientRole: EmployeeMode | "org_admin";
 };
 
 export type ProductNotificationsResponse = {

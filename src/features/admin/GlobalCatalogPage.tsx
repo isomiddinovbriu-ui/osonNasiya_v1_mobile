@@ -1,5 +1,5 @@
 import { getAuthSession, ApiError, apiRequest } from "./api";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import LoadingMark from "./LoadingMark";
@@ -65,6 +65,7 @@ export default function GlobalCatalogPage() {
         <Text style={styles.subtitle}>Barcha tashkilotlar ma’lumotlari. Ushbu sahifa faqat ko‘rish uchun.</Text>
         <View style={styles.tabs}>{([ ["products", "Mahsulotlar"], ["categories", "Kategoriyalar"], ["regions", "Hududlar"] ] as const).map(([value, label]) =>
           <Pressable key={value} style={[styles.tab, tab === value && styles.selectedTab]} onPress={() => { setTab(value); setQuery(""); }} accessibilityRole="button" accessibilityState={{ selected: tab === value }}><Text style={[styles.tabText, tab === value && styles.selectedText]}>{label}</Text></Pressable>)}</View>
+        {tab === "regions" && <Pressable onPress={() => router.push("/regions/history" as Href)} style={styles.reload} accessibilityRole="button"><Text style={styles.link}>Hududlar amallari tarixi ›</Text></Pressable>}
         <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Nom yoki tashkilot bo‘yicha qidirish" autoCorrect={false} />
         {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
         {loading && <View style={styles.loading}><LoadingMark size={72} /></View>}
@@ -77,6 +78,7 @@ export default function GlobalCatalogPage() {
         {!!item.universalId && <Text style={styles.detail}>Kod: {item.universalId}</Text>}
         {!!item.description && <Text style={styles.detail}>{item.description}</Text>}
         <Text style={styles.organization}>{organizations[item.organizationId ?? ""] ?? "Eski, biriktirilmagan yozuv"}</Text>
+        {tab === "regions" && <Pressable onPress={() => router.push({ pathname: "/regions/history", params: { regionId: item.id, regionName: item.name } } as Href)} style={styles.reload} accessibilityRole="button"><Text style={styles.link}>Hudud tarixini ko‘rish ›</Text></Pressable>}
       </View>}
     />
   </View>;
