@@ -3,8 +3,13 @@ import { Image } from "expo-image";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -16,23 +21,53 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { API_URL, ApiError, apiRequest, type AuthResult, type User, type UserRole } from "./api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AvatarImage from "./AvatarImage";
 import CatalogMenu from "./CatalogMenu";
-import { createLoginCredentials } from "./authCredentials";
-import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import DashboardStats from "./DashboardStats";
+import EmployeeModePicker from "./EmployeeModePicker";
 import LoadingMark from "./LoadingMark";
-import { PullRefreshControl, PullRefreshFeedback } from "./PullRefresh";
+import { PullRefreshControl } from "./PullRefresh";
+import FullScreenLoading from "./FullScreenLoading";
+import {
+  API_URL,
+  ApiError,
+  apiRequest,
+  getAuthSession,
+  type AuthResult,
+  type EmployeeMode,
+  type UserRole,
+} from "./api";
+import { createLoginCredentials } from "./authCredentials";
+import { toSessionUser, type SessionUser } from "./authMode";
+import { selectEmployeeMode } from "./authModeSession";
 import { getMonthlyPaymentNotifications } from "./monthlyPaymentNotifications";
-import { getRememberedLogin, rememberLogin, type LoginType } from "./rememberedLogin";
-import { deleteStoredToken, getStoredToken, logoutStoredSession, setStoredSession } from "./session";
+import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
+import {
+  getRememberedLogin,
+  rememberLogin,
+  type LoginType,
+} from "./rememberedLogin";
+import {
+  deleteStoredToken,
+  getStoredToken,
+  logoutStoredSession,
+  setStoredSession,
+} from "./session";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
 
-const roleAppearance: Record<UserRole, { label: string; icon: SymbolName; color: string; background: string }> = {
+const roleAppearance: Record<
+  UserRole,
+  { label: string; icon: SymbolName; color: string; background: string }
+> = {
   super_admin: {
     label: "Super admin",
-    icon: { ios: "person.crop.circle.badge.checkmark", android: "admin_panel_settings", web: "admin_panel_settings" },
+    icon: {
+      ios: "person.crop.circle.badge.checkmark",
+      android: "admin_panel_settings",
+      web: "admin_panel_settings",
+    },
     color: "#1769B6",
     background: "#E7F2FF",
   },
@@ -49,8 +84,12 @@ const roleAppearance: Record<UserRole, { label: string; icon: SymbolName; color:
     background: "#E7F2FF",
   },
   product_creator: {
-    label: "Mahsulotlar menejeri",
-    icon: { ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" },
+    label: "Mahsulot yaratuvchi",
+    icon: {
+      ios: "shippingbox.fill",
+      android: "inventory_2",
+      web: "inventory_2",
+    },
     color: "#7654B5",
     background: "#F0EAFC",
   },
@@ -68,7 +107,12 @@ const roleAppearance: Record<UserRole, { label: string; icon: SymbolName; color:
   },
 };
 
-type HomeAction = { title: string; shortTitle?: string; href: Href; icon: SymbolName };
+type HomeAction = {
+  title: string;
+  shortTitle?: string;
+  href: Href;
+  icon: SymbolName;
+};
 
 function avatarUri(avatarUrl: string | null, updatedAt: string | null) {
   if (!avatarUrl) return null;
@@ -78,7 +122,9 @@ function avatarUri(avatarUrl: string | null, updatedAt: string | null) {
       ? `${API_URL}${avatarUrl.startsWith("/") ? "" : "/"}${avatarUrl}`
       : null;
   if (!url) return null;
-  return updatedAt ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(updatedAt)}` : url;
+  return updatedAt
+    ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(updatedAt)}`
+    : url;
 }
 
 function VisibilityIcon({ visible }: { visible: boolean }) {
@@ -106,11 +152,23 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [error, setError] = useState("");
-  const [user, setUser] = useState<User | null>(null);
-  const [organizationInfo, setOrganizationInfo] = useState<{ id: string; name: string } | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [modePickerOpen, setModePickerOpen] = useState(false);
+  const [pendingMode, setPendingMode] = useState<EmployeeMode | null>(null);
+  const modeChangeInFlight = useRef(false);
+  const selectingMode =
+    !!user &&
+    user.accountRole === "employee" &&
+    (!user.activeMode || modePickerOpen);
+  const [organizationInfo, setOrganizationInfo] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [dueCallCount, setDueCallCount] = useState<number | null>(null);
-  const [outstandingMonthlyCount, setOutstandingMonthlyCount] = useState<number | null>(null);
+  const [outstandingMonthlyCount, setOutstandingMonthlyCount] = useState<
+    number | null
+  >(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
@@ -145,17 +203,30 @@ export default function App() {
       try {
         const token = await getStoredToken();
         if (token) {
-          const result = await apiRequest<{ user: User }>("/auth/me", {
+          const result = await getAuthSession({
             headers: { Authorization: `Bearer ${token}` },
           });
           if (active) {
             setUser(result.user);
-            setLogin(result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber ?? "");
-            setLoginType(result.user.role === "super_admin" ? "super_admin" : "phone");
+            setLogin(
+              result.user.role === "super_admin"
+                ? result.user.login
+                : (result.user.phoneNumber ?? ""),
+            );
+            setLoginType(
+              result.user.role === "super_admin" ? "super_admin" : "phone",
+            );
             setEditingLogin(false);
           }
-          const identity = result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber;
-          if (identity) void rememberLogin(identity, result.user.role === "super_admin" ? "super_admin" : "phone").catch(() => {});
+          const identity =
+            result.user.role === "super_admin"
+              ? result.user.login
+              : result.user.phoneNumber;
+          if (identity)
+            void rememberLogin(
+              identity,
+              result.user.role === "super_admin" ? "super_admin" : "phone",
+            ).catch(() => {});
         }
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -179,88 +250,138 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user?.organizationId) return;
+    if (!user?.organizationId || selectingMode) return;
     let active = true;
     const organizationId = user.organizationId;
     async function loadOrganization() {
       try {
         const token = await getStoredToken();
         if (!token) return;
-        const result = await apiRequest<{ organization: { name: string } }>("/organizations/me", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (active) setOrganizationInfo({ id: organizationId, name: result.organization.name });
+        const result = await apiRequest<{ organization: { name: string } }>(
+          "/organizations/me",
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        if (active)
+          setOrganizationInfo({
+            id: organizationId,
+            name: result.organization.name,
+          });
       } catch {
         if (active) setOrganizationInfo(null);
       }
     }
     void loadOrganization();
-    return () => { active = false; };
-  }, [user?.organizationId]);
+    return () => {
+      active = false;
+    };
+  }, [user?.organizationId, selectingMode]);
 
-  useFocusEffect(useCallback(() => {
-    if (!user || user.role === "product_creator" || user.role === "super_admin") return;
-    let active = true;
-    async function loadDueCalls() {
-      try {
-        const token = await getStoredToken();
-        if (!token) return;
-        const result = await apiRequest<{ total: number }>("/contacts/call-list?status=due&page=1&limit=1", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (active) setDueCallCount(result.total);
-      } catch {
-        if (active) setDueCallCount(null);
-      }
-    }
-    void loadDueCalls();
-    return () => { active = false; };
-  }, [user]));
-
-  useFocusEffect(useCallback(() => {
-    if (!user || user.role === "product_creator" || user.role === "super_admin") return;
-    let active = true;
-    async function loadMonthlyPayments() {
-      try {
-        const token = await getStoredToken();
-        if (!token) return;
-        const result = await getMonthlyPaymentNotifications(token, { status: "all", page: 1, limit: 1 });
-        if (active) setOutstandingMonthlyCount(result.counts.due + result.counts.partial);
-      } catch {
-        if (active) setOutstandingMonthlyCount(null);
-      }
-    }
-    void loadMonthlyPayments();
-    return () => { active = false; };
-  }, [user]));
-
-  useFocusEffect(useCallback(() => {
-    if (!user?.id) return;
-    let active = true;
-    async function refreshProfile() {
-      try {
-        const token = await getStoredToken();
-        if (!token) return;
-        const result = await apiRequest<{ user: User }>("/auth/me", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (active) setUser((current) => current?.id === result.user.id && (
-          current.avatarUrl !== result.user.avatarUrl ||
-          current.updatedAt !== result.user.updatedAt ||
-          current.name !== result.user.name ||
-          current.role !== result.user.role
-        ) ? result.user : current);
-      } catch (cause) {
-        if (cause instanceof ApiError && cause.status === 401 && active) {
-          await deleteStoredToken();
-          setUser(null);
-          setError("Sessiya tugadi. Qayta kiring.");
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        !user ||
+        selectingMode ||
+        user.role === "product_creator" ||
+        user.role === "super_admin"
+      )
+        return;
+      let active = true;
+      async function loadDueCalls() {
+        try {
+          const token = await getStoredToken();
+          if (!token) return;
+          const result = await apiRequest<{ total: number }>(
+            "/contacts/call-list?status=due&page=1&limit=1",
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          );
+          if (active) setDueCallCount(result.total);
+        } catch {
+          if (active) setDueCallCount(null);
         }
       }
-    }
-    void refreshProfile();
-    return () => { active = false; };
-  }, [user?.id]));
+      void loadDueCalls();
+      return () => {
+        active = false;
+      };
+    }, [user, selectingMode]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        !user ||
+        selectingMode ||
+        user.role === "product_creator" ||
+        user.role === "super_admin"
+      )
+        return;
+      let active = true;
+      async function loadMonthlyPayments() {
+        try {
+          const token = await getStoredToken();
+          if (!token) return;
+          const result = await getMonthlyPaymentNotifications(token, {
+            status: "all",
+            page: 1,
+            limit: 1,
+          });
+          if (active)
+            setOutstandingMonthlyCount(
+              result.counts.due + result.counts.partial,
+            );
+        } catch {
+          if (active) setOutstandingMonthlyCount(null);
+        }
+      }
+      void loadMonthlyPayments();
+      return () => {
+        active = false;
+      };
+    }, [user, selectingMode]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.id || selectingMode) return;
+      let active = true;
+      async function refreshProfile() {
+        try {
+          const token = await getStoredToken();
+          if (!token) return;
+          const result = await getAuthSession({
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (active)
+            setUser((current) =>
+              current?.id === result.user.id &&
+              (current.avatarUrl !== result.user.avatarUrl ||
+                current.updatedAt !== result.user.updatedAt ||
+                current.name !== result.user.name ||
+                current.role !== result.user.role ||
+                current.activeMode !== result.user.activeMode ||
+                JSON.stringify(current.availableModes) !==
+                  JSON.stringify(result.user.availableModes))
+                ? result.user
+                : current,
+            );
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 401 && active) {
+            await deleteStoredToken();
+            setUser(null);
+            setError("Sessiya tugadi. Qayta kiring.");
+          }
+        }
+      }
+      void refreshProfile();
+      return () => {
+        active = false;
+      };
+    }, [user?.id, selectingMode]),
+  );
 
   async function signIn() {
     if (loading) return;
@@ -272,16 +393,30 @@ export default function App() {
       const result = await apiRequest<AuthResult>("/auth/login", {
         method: "POST",
         credentials: Platform.OS === "web" ? "include" : "omit",
-        body: JSON.stringify({ ...credentials, clientType: Platform.OS === "web" ? "web" : "mobile" }),
+        body: JSON.stringify({
+          ...credentials,
+          clientType: Platform.OS === "web" ? "web" : "mobile",
+        }),
       });
       await setStoredSession(result);
-      const identity = (result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber) || credentials.phoneNumber || credentials.login!;
-      const accountType = result.user.role === "super_admin" ? "super_admin" : "phone";
-      setLogin(identity); setLoginType(accountType);
-      const saved = await rememberLogin(identity, accountType).then(() => true, () => false);
+      const identity =
+        (result.user.role === "super_admin"
+          ? result.user.login
+          : result.user.phoneNumber) ||
+        credentials.phoneNumber ||
+        credentials.login!;
+      const accountType =
+        result.user.role === "super_admin" ? "super_admin" : "phone";
+      setLogin(identity);
+      setLoginType(accountType);
+      const saved = await rememberLogin(identity, accountType).then(
+        () => true,
+        () => false,
+      );
       setEditingLogin(!saved);
       setPassword("");
-      setUser(result.user);
+      setUser(toSessionUser(result));
+      setModePickerOpen(false);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Kirishda xatolik yuz berdi.",
@@ -291,11 +426,45 @@ export default function App() {
     }
   }
 
+  async function selectMode(activeMode: EmployeeMode) {
+    if (modeChangeInFlight.current) return;
+    modeChangeInFlight.current = true;
+    setPendingMode(activeMode);
+    setError("");
+    try {
+      const selectedUser = await selectEmployeeMode(activeMode);
+      setUser(selectedUser);
+      setDueCallCount(null);
+      setOutstandingMonthlyCount(null);
+      setFailedAvatar(null);
+      setDashboardRefreshKey((current) => current + 1);
+      setModePickerOpen(false);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        await deleteStoredToken();
+        setUser(null);
+      }
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Rolni tanlab bo‘lmadi. Qayta urinib ko‘ring.",
+      );
+    } finally {
+      modeChangeInFlight.current = false;
+      setPendingMode(null);
+    }
+  }
+
   function switchLoginType(type: LoginType) {
     if (loading || type === loginType) return;
     Keyboard.dismiss();
-    setLoginType(type); setLogin(""); setPassword("");
-    setEditingLogin(true); setShowPassword(false); setUseSystemKeyboard(true); setError("");
+    setLoginType(type);
+    setLogin("");
+    setPassword("");
+    setEditingLogin(true);
+    setShowPassword(false);
+    setUseSystemKeyboard(true);
+    setError("");
   }
 
   function pressDigit(digit: string) {
@@ -318,11 +487,15 @@ export default function App() {
       setError("Serverdagi sessiyani yopib bo‘lmadi.");
     } finally {
       setConfirmSignOut(false);
+      setModePickerOpen(false);
       setUser(null);
       setDueCallCount(null);
       setOutstandingMonthlyCount(null);
       setPassword("");
-      setLogin((user?.role === "super_admin" ? user.login : user?.phoneNumber) || login);
+      setLogin(
+        (user?.role === "super_admin" ? user.login : user?.phoneNumber) ||
+          login,
+      );
       setLoginType(user?.role === "super_admin" ? "super_admin" : "phone");
       setEditingLogin(false);
     }
@@ -335,8 +508,12 @@ export default function App() {
     setError("");
     try {
       const token = await getStoredToken();
-      if (!token) { setUser(null); await restoreRememberedLogin(); return; }
-      const result = await apiRequest<{ user: User }>("/auth/me", {
+      if (!token) {
+        setUser(null);
+        await restoreRememberedLogin();
+        return;
+      }
+      const result = await getAuthSession({
         headers: { Authorization: `Bearer ${token}` },
       });
       setUser(result.user);
@@ -363,56 +540,240 @@ export default function App() {
       </View>
     );
 
+  if (user && selectingMode) {
+    return (
+      <View style={styles.root}>
+        <StatusBar style="dark" />
+        <EmployeeModePicker
+          name={user.name || user.login}
+          availableModes={user.availableModes}
+          activeMode={user.activeMode}
+          pendingMode={pendingMode}
+          error={error}
+          onSelect={(mode) => void selectMode(mode)}
+          onCancel={
+            user.activeMode
+              ? () => {
+                  setModePickerOpen(false);
+                  setError("");
+                }
+              : undefined
+          }
+          onSignOut={() => void signOut()}
+        />
+      </View>
+    );
+  }
+
   if (user) {
     const profileImage = avatarUri(user.avatarUrl, user.updatedAt);
     const avatarKey = profileImage;
     const homeActions: HomeAction[] = [
       ...(user.role === "org_admin"
         ? [
-            { title: "Mahsulotlar", href: "/catalog/home" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
-            { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
-            { title: "Hisobotlar", href: "/reports" as Href, icon: { ios: "chart.bar.fill", android: "bar_chart", web: "bar_chart" } as const },
+            {
+              title: "Mahsulotlar",
+              href: "/catalog/home" as Href,
+              icon: {
+                ios: "shippingbox",
+                android: "inventory_2",
+                web: "inventory_2",
+              } as const,
+            },
+            {
+              title: "Xodimlar",
+              href: "/staff" as Href,
+              icon: {
+                ios: "person.2",
+                android: "groups",
+                web: "groups",
+              } as const,
+            },
+            {
+              title: "Hisobotlar",
+              href: "/reports" as Href,
+              icon: {
+                ios: "chart.bar.fill",
+                android: "bar_chart",
+                web: "bar_chart",
+              } as const,
+            },
           ]
         : []),
       ...(user.role === "sotuvchi"
         ? [
-            { title: "Yangi mijoz", href: "/customers/new" as Href, icon: { ios: "person.badge.plus", android: "person_add", web: "person_add" } as const },
-            { title: "Qarzlarni undirish", href: "/sales" as Href, icon: { ios: "creditcard", android: "payments", web: "payments" } as const },
+            {
+              title: "Yangi mijoz",
+              href: "/customers/new" as Href,
+              icon: {
+                ios: "person.badge.plus",
+                android: "person_add",
+                web: "person_add",
+              } as const,
+            },
+            {
+              title: "Qarzlarni undirish",
+              href: "/sales" as Href,
+              icon: {
+                ios: "creditcard",
+                android: "payments",
+                web: "payments",
+              } as const,
+            },
           ]
         : []),
       ...(user.role === "org_admin" || user.role === "yiguvchi"
-        ? [{ title: "Ish ro‘yxati", href: "/collections" as Href, icon: { ios: "list.bullet.clipboard", android: "assignment", web: "assignment" } as const }]
+        ? [
+            {
+              title: "Ish ro‘yxati",
+              href: "/collections" as Href,
+              icon: {
+                ios: "list.bullet.clipboard",
+                android: "assignment",
+                web: "assignment",
+              } as const,
+            },
+          ]
         : []),
       ...(user.role === "org_admin" || user.role === "yiguvchi"
-        ? [{ title: "Kunlik rejalar", href: "/daily-plans" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
+        ? [
+            {
+              title: "Kunlik rejalar",
+              href: "/daily-plans" as Href,
+              icon: {
+                ios: "calendar",
+                android: "event_note",
+                web: "event_note",
+              } as const,
+            },
+          ]
         : []),
       ...(user.role === "org_admin"
-        ? [{ title: "Bekor qilish so‘rovlari", shortTitle: "So‘rovlar", href: "/payment-void-requests" as Href, icon: { ios: "checkmark.shield", android: "fact_check", web: "fact_check" } as const }]
+        ? [
+            {
+              title: "Bekor qilish so‘rovlari",
+              shortTitle: "So‘rovlar",
+              href: "/payment-void-requests" as Href,
+              icon: {
+                ios: "checkmark.shield",
+                android: "fact_check",
+                web: "fact_check",
+              } as const,
+            },
+          ]
         : []),
       ...(user.role === "org_admin"
-        ? [{ title: "To‘lov tahrirlari", shortTitle: "Bildirishnomalar", href: "/payment-edit-notifications" as Href, icon: { ios: "bell", android: "notifications", web: "notifications" } as const }]
+        ? [
+            {
+              title: "To‘lov tahrirlari",
+              shortTitle: "Bildirishnomala`r`",
+              href: "/payment-edit-notifications" as Href,
+              icon: {
+                ios: "bell",
+                android: "notifications",
+                web: "notifications",
+              } as const,
+            },
+          ]
         : []),
       ...(user.role !== "product_creator" && user.role !== "super_admin"
-        ? [{ title: "Oylik to‘lovlar", href: "/monthly-payments" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
+        ? [
+            {
+              title: "Oylik to‘lovlar",
+              href: "/monthly-payments" as Href,
+              icon: {
+                ios: "calendar",
+                android: "event_note",
+                web: "event_note",
+              } as const,
+            },
+          ]
         : []),
-      ...(user.role !== "product_creator" && user.role !== "super_admin" ? [{ title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const }] : []),
       ...(user.role !== "product_creator" && user.role !== "super_admin"
-        ? [{ title: "Aloqalar", href: "/contacts" as Href, icon: { ios: "phone.arrow.up.right", android: "call", web: "call" } as const }]
+        ? [
+            {
+              title: "Mijozlar",
+              href: "/customers" as Href,
+              icon: {
+                ios: "person.2",
+                android: "group",
+                web: "group",
+              } as const,
+            },
+          ]
+        : []),
+      ...(user.role !== "product_creator" && user.role !== "super_admin"
+        ? [
+            {
+              title: "Aloqalar",
+              href: "/contacts" as Href,
+              icon: {
+                ios: "phone.arrow.up.right",
+                android: "call",
+                web: "call",
+              } as const,
+            },
+          ]
         : []),
       ...(user.role === "super_admin"
-        ? [{ title: "Tashkilotlar", href: "/organizations" as Href, icon: { ios: "building.2", android: "business", web: "business" } as const },
-            { title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const },
-            { title: "Katalog", href: "/catalog/overview" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
-            { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
-            { title: "Hisobotlar", href: "/reports" as Href, icon: { ios: "chart.bar.fill", android: "bar_chart", web: "bar_chart" } as const }]
+        ? [
+            {
+              title: "Tashkilotlar",
+              href: "/organizations" as Href,
+              icon: {
+                ios: "building.2",
+                android: "business",
+                web: "business",
+              } as const,
+            },
+            {
+              title: "Mijozlar",
+              href: "/customers" as Href,
+              icon: {
+                ios: "person.2",
+                android: "group",
+                web: "group",
+              } as const,
+            },
+            {
+              title: "Katalog",
+              href: "/catalog/overview" as Href,
+              icon: {
+                ios: "shippingbox",
+                android: "inventory_2",
+                web: "inventory_2",
+              } as const,
+            },
+            {
+              title: "Xodimlar",
+              href: "/staff" as Href,
+              icon: {
+                ios: "person.2",
+                android: "groups",
+                web: "groups",
+              } as const,
+            },
+            {
+              title: "Hisobotlar",
+              href: "/reports" as Href,
+              icon: {
+                ios: "chart.bar.fill",
+                android: "bar_chart",
+                web: "bar_chart",
+              } as const,
+            },
+          ]
         : []),
     ];
     const appearance = roleAppearance[user.role];
     return (
+      <FullScreenLoading active={refreshing} message="Yangilanmoqda…">
       <View style={styles.root}>
         <StatusBar style="dark" />
         <BlurTargetView ref={blurTargetRef} style={styles.contentLayer}>
-          <View style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}>
+          <View
+            style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}
+          >
             <View style={styles.homeHeader}>
               <View style={styles.brandRow}>
                 <Image
@@ -424,28 +785,61 @@ export default function App() {
                 <Text style={styles.brand}>OsonNasiya</Text>
               </View>
               <View style={styles.headerActions}>
-                {user.role !== "product_creator" && user.role !== "super_admin" && <Pressable
-                  style={styles.callIconButton}
-                  onPress={() => router.push("/monthly-payments" as Href)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Shu oyning to‘lov bildirishnomalari${outstandingMonthlyCount !== null ? `, to‘lanmagan yoki qisman ${outstandingMonthlyCount} ta` : ""}`}
-                >
-                  <SymbolView name={{ ios: "bell.fill", android: "notifications", web: "notifications" }} tintColor="#1677D2" size={22} />
-                  {outstandingMonthlyCount !== null && outstandingMonthlyCount > 0 && <View style={styles.callBadge}>
-                    <Text style={styles.callBadgeText}>{outstandingMonthlyCount > 99 ? "99+" : outstandingMonthlyCount}</Text>
-                  </View>}
-                </Pressable>}
-                {user.role !== "product_creator" && user.role !== "super_admin" && <Pressable
-                  style={styles.callIconButton}
-                  onPress={() => router.push("/contacts")}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Aloqalar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
-                >
-                  <SymbolView name={{ ios: "phone.fill", android: "call", web: "call" }} tintColor="#1677D2" size={22} />
-                  {dueCallCount !== null && dueCallCount > 0 && <View style={styles.callBadge}>
-                    <Text style={styles.callBadgeText}>{dueCallCount > 99 ? "99+" : dueCallCount}</Text>
-                  </View>}
-                </Pressable>}
+                {user.role !== "product_creator" &&
+                  user.role !== "super_admin" && (
+                    <Pressable
+                      style={styles.callIconButton}
+                      onPress={() => router.push("/monthly-payments" as Href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Shu oyning to‘lov bildirishnomalari${outstandingMonthlyCount !== null ? `, to‘lanmagan yoki qisman ${outstandingMonthlyCount} ta` : ""}`}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "bell.fill",
+                          android: "notifications",
+                          web: "notifications",
+                        }}
+                        tintColor="#1677D2"
+                        size={22}
+                      />
+                      {outstandingMonthlyCount !== null &&
+                        outstandingMonthlyCount > 0 && (
+                          <View style={styles.callBadge}>
+                            <Text style={styles.callBadgeText}>
+                              {outstandingMonthlyCount > 99
+                                ? "99+"
+                                : outstandingMonthlyCount}
+                            </Text>
+                          </View>
+                        )}
+                    </Pressable>
+                  )}
+                {user.role !== "product_creator" &&
+                  user.role !== "super_admin" && (
+                    <Pressable
+                      style={styles.callIconButton}
+                      onPress={() => router.push("/contacts")}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Aloqalar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "phone.fill",
+                          android: "call",
+                          web: "call",
+                        }}
+                        tintColor="#1677D2"
+                        size={22}
+                      />
+                      {dueCallCount !== null && dueCallCount > 0 && (
+                        <View style={styles.callBadge}>
+                          <Text style={styles.callBadgeText}>
+                            {dueCallCount > 99 ? "99+" : dueCallCount}
+                          </Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  )}
                 <Pressable
                   style={({ pressed }) => [
                     styles.signOutIconButton,
@@ -456,7 +850,11 @@ export default function App() {
                   accessibilityLabel="Akkauntdan chiqish"
                 >
                   <SymbolView
-                    name={{ ios: "rectangle.portrait.and.arrow.right", android: "logout", web: "logout" }}
+                    name={{
+                      ios: "rectangle.portrait.and.arrow.right",
+                      android: "logout",
+                      web: "logout",
+                    }}
                     tintColor="#C3333D"
                     size={23}
                   />
@@ -469,61 +867,210 @@ export default function App() {
             style={styles.home}
             contentContainerStyle={styles.homeContent}
             keyboardShouldPersistTaps="handled"
-            refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={() => { void refreshSession(); }} />}
+            refreshControl={
+              <PullRefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  void refreshSession();
+                }}
+              />
+            }
           >
-            <PullRefreshFeedback active={refreshing} />
-            {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+            {!!error && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
             <View style={styles.homeIntro}>
               {profileImage && failedAvatar !== avatarKey ? (
-                <Image
-                  source={{ uri: profileImage }}
+                <AvatarImage
+                  uri={profileImage}
                   style={styles.avatarImage}
                   contentFit="cover"
                   onError={() => setFailedAvatar(avatarKey)}
                   accessibilityLabel={`${user.name || user.login} avatari`}
                 />
               ) : (
-                <View style={[styles.roleIcon, { backgroundColor: appearance.background }]}>
-                  <SymbolView name={appearance.icon} tintColor={appearance.color} size={27} />
+                <View
+                  style={[
+                    styles.roleIcon,
+                    { backgroundColor: appearance.background },
+                  ]}
+                >
+                  <SymbolView
+                    name={appearance.icon}
+                    tintColor={appearance.color}
+                    size={27}
+                  />
                 </View>
               )}
               <View style={styles.homeIntroText}>
-                <Text style={styles.homeGreeting}>Salom, {user.name || user.login}</Text>
-                <Text style={styles.homeRole}>{organizationInfo && organizationInfo.id === user.organizationId ? `${appearance.label} · ${organizationInfo.name}` : appearance.label}</Text>
+                <Text style={styles.homeGreeting}>
+                  Salom, {user.name || user.login}
+                </Text>
+                {user.accountRole === "employee" ? (
+                  <>
+                    <View style={[styles.currentRoleBadge, { backgroundColor: appearance.background }]}>
+                      <SymbolView name={appearance.icon} tintColor={appearance.color} size={16} />
+                      <Text style={styles.currentRoleText}>Joriy rol: {appearance.label}</Text>
+                    </View>
+                    {organizationInfo && organizationInfo.id === user.organizationId && (
+                      <Text style={styles.homeRole}>{organizationInfo.name}</Text>
+                    )}
+                  </>
+                ) : (
+                  <Text style={styles.homeRole}>
+                    {organizationInfo && organizationInfo.id === user.organizationId
+                      ? `${appearance.label} · ${organizationInfo.name}`
+                      : appearance.label}
+                  </Text>
+                )}
               </View>
             </View>
-            {user.role === "org_admin" && <Pressable
-              style={({ pressed }) => [styles.staffShortcut, pressed && styles.staffShortcutPressed]}
-              onPress={() => router.push("/staff")}
-              accessibilityRole="button"
-              accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
-            >
-              <View style={styles.staffShortcutIcon}>
-                <SymbolView name={{ ios: "person.2.fill", android: "groups", web: "groups" }} tintColor="#FFFFFF" size={26} />
-              </View>
-              <View style={styles.staffShortcutText}>
-                <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
-                <Text style={styles.staffShortcutDescription}>Xodim qo‘shish va boshqarish</Text>
-              </View>
-              <SymbolView name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} tintColor="#FFFFFF" size={21} />
-            </Pressable>}
+            {user.accountRole === "employee" && (
+              <Pressable
+                style={styles.modeSwitch}
+                accessibilityRole="button"
+                accessibilityLabel={`Joriy rol: ${appearance.label}. Boshqa rolga o‘tish`}
+                onPress={() => {
+                  setError("");
+                  setModePickerOpen(true);
+                }}
+              >
+                <SymbolView
+                  name={{
+                    ios: "arrow.triangle.2.circlepath",
+                    android: "swap_horiz",
+                    web: "swap_horiz",
+                  }}
+                  tintColor="#1677D2"
+                  size={20}
+                />
+                <Text style={styles.modeSwitchText}>Boshqa rolga o‘tish</Text>
+                <SymbolView
+                  name={{
+                    ios: "chevron.right",
+                    android: "chevron_right",
+                    web: "chevron_right",
+                  }}
+                  tintColor="#1677D2"
+                  size={18}
+                />
+              </Pressable>
+            )}
+            {user.role === "org_admin" && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.staffShortcut,
+                  pressed && styles.staffShortcutPressed,
+                ]}
+                onPress={() => router.push("/staff")}
+                accessibilityRole="button"
+                accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
+              >
+                <View style={styles.staffShortcutIcon}>
+                  <SymbolView
+                    name={{
+                      ios: "person.2.fill",
+                      android: "groups",
+                      web: "groups",
+                    }}
+                    tintColor="#FFFFFF"
+                    size={26}
+                  />
+                </View>
+                <View style={styles.staffShortcutText}>
+                  <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
+                  <Text style={styles.staffShortcutDescription}>
+                    Xodim qo‘shish va boshqarish
+                  </Text>
+                </View>
+                <SymbolView
+                  name={{
+                    ios: "chevron.right",
+                    android: "chevron_right",
+                    web: "chevron_right",
+                  }}
+                  tintColor="#FFFFFF"
+                  size={21}
+                />
+              </Pressable>
+            )}
             {user.role === "product_creator" && <CatalogMenu />}
-            {user.role !== "product_creator" && <DashboardStats user={user} refreshKey={dashboardRefreshKey} />}
+            {user.role !== "product_creator" && (
+              <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
+            )}
           </ScrollView>
-          <View style={[styles.homeDock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+          <View
+            style={[
+              styles.homeDock,
+              { paddingBottom: Math.max(insets.bottom, 8) },
+            ]}
+          >
             <View style={styles.homeDockHeading}>
               <Text style={styles.homeDockTitle}>Bo‘limlar</Text>
-              {homeActions.length > 4 && <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>}
+              {homeActions.length > 4 && (
+                <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>
+              )}
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.homeDockContent, homeActions.length === 1 && styles.homeDockContentCentered]}>
-              {user.role !== "product_creator" && <Pressable style={styles.homeDockItem} onPress={() => homeScrollRef.current?.scrollTo({ y: 0, animated: true })} accessibilityRole="button" accessibilityLabel="Statistika, bosh sahifa" accessibilityState={{ selected: true }}>
-                <View style={[styles.homeDockIcon, styles.homeDockIconSelected]}><SymbolView name={{ ios: "chart.bar.fill", android: "bar_chart", web: "bar_chart" }} tintColor="#FFFFFF" size={22} /></View>
-                <Text style={[styles.homeDockLabel, styles.homeDockLabelSelected]}>Statistika</Text>
-              </Pressable>}
-              {homeActions.map((action) => <Pressable key={action.title} style={styles.homeDockItem} onPress={() => router.push(action.href)} accessibilityRole="button" accessibilityLabel={action.title}>
-                <View style={styles.homeDockIcon}><SymbolView name={action.icon} tintColor="#1677D2" size={21} /></View>
-                <Text style={styles.homeDockLabel} numberOfLines={2}>{action.shortTitle ?? action.title}</Text>
-              </Pressable>)}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[
+                styles.homeDockContent,
+                homeActions.length === 1 && styles.homeDockContentCentered,
+              ]}
+            >
+              {user.role !== "product_creator" && (
+                <Pressable
+                  style={styles.homeDockItem}
+                  onPress={() =>
+                    homeScrollRef.current?.scrollTo({ y: 0, animated: true })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Statistika, bosh sahifa"
+                  accessibilityState={{ selected: true }}
+                >
+                  <View
+                    style={[styles.homeDockIcon, styles.homeDockIconSelected]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: "chart.bar.fill",
+                        android: "bar_chart",
+                        web: "bar_chart",
+                      }}
+                      tintColor="#FFFFFF"
+                      size={22}
+                    />
+                  </View>
+                  <Text
+                    style={[styles.homeDockLabel, styles.homeDockLabelSelected]}
+                  >
+                    Statistika
+                  </Text>
+                </Pressable>
+              )}
+              {homeActions.map((action) => (
+                <Pressable
+                  key={action.title}
+                  style={styles.homeDockItem}
+                  onPress={() => router.push(action.href)}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.title}
+                >
+                  <View style={styles.homeDockIcon}>
+                    <SymbolView
+                      name={action.icon}
+                      tintColor="#1677D2"
+                      size={21}
+                    />
+                  </View>
+                  <Text style={styles.homeDockLabel} numberOfLines={2}>
+                    {action.shortTitle ?? action.title}
+                  </Text>
+                </Pressable>
+              ))}
             </ScrollView>
           </View>
         </BlurTargetView>
@@ -566,6 +1113,7 @@ export default function App() {
           </View>
         )}
       </View>
+      </FullScreenLoading>
     );
   }
 
@@ -578,62 +1126,157 @@ export default function App() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
-            contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 16 }]}
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingTop: insets.top + 16 },
+            ]}
             keyboardShouldPersistTaps="handled"
-            refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={() => { if (!loading) void refreshSession(); }} />}
+            refreshControl={
+              <PullRefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  if (!loading) void refreshSession();
+                }}
+              />
+            }
           >
-            <PullRefreshFeedback active={refreshing} />
-            <Text style={styles.screenTitle}>{loginType === "phone" ? "Hisobga kirish" : "Super admin kirishi"}</Text>
-            <Text style={styles.authDescription}>{loginType === "phone" ? "Boshliq va xodimlar telefon raqami bilan kiradi" : "Super admin login va parol bilan kiradi"}</Text>
+            <Text style={styles.screenTitle}>
+              {loginType === "phone" ? "Hisobga kirish" : "Super admin kirishi"}
+            </Text>
+            <Text style={styles.authDescription}>
+              {loginType === "phone"
+                ? ""
+                : "Super admin login va parol bilan kiradi"}
+            </Text>
             <View style={styles.loginField}>
               {editingLogin ? (
                 <>
-                  <Text style={styles.label}>{loginType === "phone" ? "Telefon raqami" : "Super admin logini"}</Text>
-                  <View style={[styles.loginInputCard, loginFocused && styles.loginInputCardFocused, phoneComplete && styles.phoneInputComplete]}>
+                  <Text style={styles.label}>
+                    {loginType === "phone"
+                      ? "Telefon raqami"
+                      : "Super admin logini"}
+                  </Text>
+                  <View
+                    style={[
+                      styles.loginInputCard,
+                      loginFocused && styles.loginInputCardFocused,
+                      phoneComplete && styles.phoneInputComplete,
+                    ]}
+                  >
                     <View style={styles.loginInputIcon}>
-                      <SymbolView name={loginType === "phone" ? { ios: "phone.fill", android: "call", web: "call" } : { ios: "person.fill", android: "person", web: "person" }} size={20} tintColor="#1677D2" />
+                      <SymbolView
+                        name={
+                          loginType === "phone"
+                            ? {
+                                ios: "phone.fill",
+                                android: "call",
+                                web: "call",
+                              }
+                            : {
+                                ios: "person.fill",
+                                android: "person",
+                                web: "person",
+                              }
+                        }
+                        size={20}
+                        tintColor="#1677D2"
+                      />
                     </View>
-                    {loginType === "phone" && <Text style={styles.phonePrefix}>+998</Text>}
+                    {loginType === "phone" && (
+                      <Text style={styles.phonePrefix}>+998</Text>
+                    )}
                     <TextInput
                       style={styles.loginInput}
-                      value={loginType === "phone" ? formatPhoneInput(login) : login}
+                      value={
+                        loginType === "phone" ? formatPhoneInput(login) : login
+                      }
                       onChangeText={(value) => {
-                        setLogin(loginType === "phone" ? phoneInputDigits(value) : value);
+                        setLogin(
+                          loginType === "phone"
+                            ? phoneInputDigits(value)
+                            : value,
+                        );
                         setError("");
                       }}
                       onFocus={() => setLoginFocused(true)}
                       onBlur={() => setLoginFocused(false)}
-                      placeholder={loginType === "phone" ? "(90) 123-45-67" : "Super admin loginini kiriting"}
+                      placeholder={
+                        loginType === "phone"
+                          ? "(90) 123-45-67"
+                          : "Super admin loginini kiriting"
+                      }
                       placeholderTextColor="#9AA6B5"
                       autoCapitalize="none"
                       autoCorrect={false}
-                      keyboardType={loginType === "phone" ? "number-pad" : "default"}
+                      keyboardType={
+                        loginType === "phone" ? "number-pad" : "default"
+                      }
                       autoComplete={loginType === "phone" ? "tel" : "username"}
-                      textContentType={loginType === "phone" ? "telephoneNumber" : "username"}
+                      textContentType={
+                        loginType === "phone" ? "telephoneNumber" : "username"
+                      }
                       returnKeyType="done"
                       onSubmitEditing={Keyboard.dismiss}
                       editable={!loading}
-                      accessibilityLabel={loginType === "phone" ? "Telefon raqami" : "Super admin logini"}
+                      accessibilityLabel={
+                        loginType === "phone"
+                          ? "Telefon raqami"
+                          : "Super admin logini"
+                      }
                       underlineColorAndroid="transparent"
                     />
                   </View>
-                  {loginType === "phone" && <View style={styles.phoneHintRow}>
-                    <Text style={[styles.phoneHint, phoneComplete && styles.phoneHintComplete]}>{phoneComplete ? "Telefon raqami kiritildi" : "9 ta raqam kiriting"}</Text>
-                    <Text style={[styles.phoneHint, phoneComplete && styles.phoneHintComplete]}>{phoneDigits.length}/9</Text>
-                  </View>}
+                  {loginType === "phone" && (
+                    <View style={styles.phoneHintRow}>
+                      <Text
+                        style={[
+                          styles.phoneHint,
+                          phoneComplete && styles.phoneHintComplete,
+                        ]}
+                      >
+                        {phoneComplete
+                          ? "Telefon raqami kiritildi"
+                          : "9 ta raqam kiriting"}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.phoneHint,
+                          phoneComplete && styles.phoneHintComplete,
+                        ]}
+                      >
+                        {phoneDigits.length}/9
+                      </Text>
+                    </View>
+                  )}
                 </>
               ) : (
                 <View style={styles.savedLoginCard}>
                   <View style={styles.savedLoginRow}>
                     <View style={styles.savedLoginIcon}>
-                      <SymbolView name={{ ios: "person.crop.circle.fill", android: "account_circle", web: "account_circle" }} size={28} tintColor="#1677D2" />
+                      <SymbolView
+                        name={{
+                          ios: "person.crop.circle.fill",
+                          android: "account_circle",
+                          web: "account_circle",
+                        }}
+                        size={28}
+                        tintColor="#1677D2"
+                      />
                     </View>
                     <View style={styles.savedLoginText}>
-                      <Text style={styles.savedLoginLabel}>{loginType === "phone" ? "Saqlangan telefon raqami" : "Super admin logini"}</Text>
-                      <Text style={styles.savedLoginName} numberOfLines={1}>{loginType === "phone" ? `+998 ${formatPhoneInput(login)}` : login}</Text>
+                      <Text style={styles.savedLoginLabel}>
+                        {loginType === "phone"
+                          ? "Saqlangan telefon raqami"
+                          : "Super admin logini"}
+                      </Text>
+                      <Text style={styles.savedLoginName} numberOfLines={1}>
+                        {loginType === "phone"
+                          ? `+998 ${formatPhoneInput(login)}`
+                          : login}
+                      </Text>
                     </View>
                   </View>
-                  {(
+                  {
                     <Pressable
                       onPress={() => {
                         setLogin("");
@@ -643,17 +1286,42 @@ export default function App() {
                       }}
                       disabled={loading}
                       accessibilityRole="button"
-                      accessibilityLabel={loginType === "phone" ? "Boshqa telefon raqami bilan kirish" : "Boshqa login bilan kirish"}
-                      style={({ pressed }) => [styles.changeLoginButton, pressed && styles.changeLoginButtonPressed, loading && styles.changeLoginButtonDisabled]}
+                      accessibilityLabel={
+                        loginType === "phone"
+                          ? "Boshqa telefon raqami bilan kirish"
+                          : "Boshqa login bilan kirish"
+                      }
+                      style={({ pressed }) => [
+                        styles.changeLoginButton,
+                        pressed && styles.changeLoginButtonPressed,
+                        loading && styles.changeLoginButtonDisabled,
+                      ]}
                     >
-                      <Text style={styles.changeLoginText}>{loginType === "phone" ? "Boshqa raqam bilan kirish" : "Boshqa login bilan kirish"}</Text>
-                      <SymbolView name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={18} tintColor="#1677D2" />
+                      <Text style={styles.changeLoginText}>
+                        {loginType === "phone"
+                          ? "Boshqa raqam bilan kirish"
+                          : "Boshqa login bilan kirish"}
+                      </Text>
+                      <SymbolView
+                        name={{
+                          ios: "chevron.right",
+                          android: "chevron_right",
+                          web: "chevron_right",
+                        }}
+                        size={18}
+                        tintColor="#1677D2"
+                      />
                     </Pressable>
-                  )}
+                  }
                 </View>
               )}
             </View>
-            <View style={[styles.pinSection, !editingLogin && styles.savedLoginPinSection]}>
+            <View
+              style={[
+                styles.pinSection,
+                !editingLogin && styles.savedLoginPinSection,
+              ]}
+            >
               <View style={styles.pinTitleRow}>
                 <Text style={styles.pinTitle}>Parolni kiriting</Text>
                 <Pressable
@@ -673,9 +1341,7 @@ export default function App() {
                   />
                 </Pressable>
               </View>
-              <Text style={styles.pinSubtitle}>
-                Hisobingizga kirish uchun parolni kiriting
-              </Text>
+
               {useSystemKeyboard ? (
                 <TextInput
                   style={styles.systemPasswordInput}
@@ -807,7 +1473,9 @@ export default function App() {
                 disabled={loading}
                 accessibilityRole="button"
               >
-                <Text style={styles.buttonText}>{loading ? "Kirilmoqda..." : "Kirish"}</Text>
+                <Text style={styles.buttonText}>
+                  {loading ? "Kirilmoqda..." : "Kirish"}
+                </Text>
               </Pressable>
               <Text style={styles.help}>
                 Parolni unutdingizmi? Tizim administratoriga murojaat qiling.
@@ -826,19 +1494,23 @@ export default function App() {
                     : "Oddiy klaviatura bilan kiritish"}
                 </Text>
               </Pressable>
-              {loginType === "super_admin" && <Pressable
-                disabled={loading}
-                onPress={() => switchLoginType("phone")}
-                accessibilityRole="button"
-                style={styles.accountTypeSwitch}
-              >
-                <Text style={styles.changeLoginText}>Telefon raqami bilan kirish</Text>
-              </Pressable>}
+              {loginType === "super_admin" && (
+                <Pressable
+                  disabled={loading}
+                  onPress={() => switchLoginType("phone")}
+                  accessibilityRole="button"
+                  style={styles.accountTypeSwitch}
+                >
+                  <Text style={styles.changeLoginText}>
+                    Telefon raqami bilan kirish
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </BlurTargetView>
-      {loading && (
+      {(loading || refreshing) && (
         <View style={styles.loadingOverlay} accessibilityViewIsModal>
           <BlurView
             blurTarget={blurTargetRef}
@@ -851,10 +1523,10 @@ export default function App() {
           <View
             style={styles.loadingCard}
             accessibilityRole="progressbar"
-            accessibilityLabel="Kirilmoqda"
+            accessibilityLabel={refreshing ? "Yangilanmoqda" : "Kirilmoqda"}
           >
             <LoadingMark size={118} />
-            <Text style={styles.loadingTitle}>Kirilmoqda...</Text>
+            <Text style={styles.loadingTitle}>{refreshing ? "Yangilanmoqda…" : "Kirilmoqda..."}</Text>
             <Text style={styles.loadingHint}>Iltimos, kuting</Text>
           </View>
         </View>
@@ -885,8 +1557,21 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
   },
-  authDescription: { color: "#627184", fontSize: 13, textAlign: "center", lineHeight: 20, marginTop: 8 },
-  accountTypeSwitch: { minHeight: 48, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: "#E1E9F2", marginTop: 12 },
+  authDescription: {
+    color: "#627184",
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  accountTypeSwitch: {
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderTopWidth: 1,
+    borderTopColor: "#E1E9F2",
+    marginTop: 12,
+  },
   loginField: {
     width: "90%",
     maxWidth: 300,
@@ -908,11 +1593,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 11,
   },
-  savedLoginIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#EAF4FF", alignItems: "center", justifyContent: "center" },
+  savedLoginIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "#EAF4FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   savedLoginText: { flex: 1 },
-  savedLoginLabel: { color: "#718197", fontSize: 12, fontWeight: "600", marginBottom: 3 },
+  savedLoginLabel: {
+    color: "#718197",
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 3,
+  },
   savedLoginName: { color: "#172536", fontSize: 17, fontWeight: "800" },
-  changeLoginButton: { minHeight: 45, borderTopWidth: 1, borderTopColor: "#E8EDF3", marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  changeLoginButton: {
+    minHeight: 45,
+    borderTopWidth: 1,
+    borderTopColor: "#E8EDF3",
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   changeLoginButtonPressed: { opacity: 0.65 },
   changeLoginButtonDisabled: { opacity: 0.45 },
   changeLoginText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
@@ -1047,7 +1752,13 @@ const styles = StyleSheet.create({
   },
   phoneInputComplete: { borderColor: "#188064", backgroundColor: "#FBFEFC" },
   phonePrefix: { color: "#33465C", fontSize: 16, fontWeight: "600" },
-  phoneHintRow: { flexDirection: "row", justifyContent: "space-between", gap: 8, marginTop: 8, paddingHorizontal: 2 },
+  phoneHintRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+    marginTop: 8,
+    paddingHorizontal: 2,
+  },
   phoneHint: { color: "#8793A3", fontSize: 12 },
   phoneHintComplete: { color: "#188064" },
   loginInputIcon: {
@@ -1155,7 +1866,14 @@ const styles = StyleSheet.create({
   },
   home: { flex: 1, backgroundColor: "#F6F8FB" },
   homeContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28 },
-  stickyHomeHeader: { backgroundColor: "#F6F8FB", paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "#E5EAF1", zIndex: 2 },
+  stickyHomeHeader: {
+    backgroundColor: "#F6F8FB",
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5EAF1",
+    zIndex: 2,
+  },
   homeHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1164,8 +1882,30 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandLogo: { width: 34, height: 34 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
-  callIconButton: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#E8F2FF", borderWidth: 1, borderColor: "#D2E6FF" },
-  callBadge: { position: "absolute", top: -7, right: -7, minWidth: 21, height: 21, paddingHorizontal: 4, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "#E23B48", borderWidth: 2, borderColor: "#F6F8FB" },
+  callIconButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E8F2FF",
+    borderWidth: 1,
+    borderColor: "#D2E6FF",
+  },
+  callBadge: {
+    position: "absolute",
+    top: -7,
+    right: -7,
+    minWidth: 21,
+    height: 21,
+    paddingHorizontal: 4,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E23B48",
+    borderWidth: 2,
+    borderColor: "#F6F8FB",
+  },
   callBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
   signOutIconButton: {
     width: 46,
@@ -1230,27 +1970,123 @@ const styles = StyleSheet.create({
   cancelAction: { backgroundColor: "#1677D2" },
   confirmAction: { backgroundColor: "#D33B45" },
   signOutActionText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
-  homeIntro: { marginBottom: 20, flexDirection: "row", alignItems: "center", gap: 14 },
-  roleIcon: { width: 54, height: 54, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  avatarImage: { width: 54, height: 54, borderRadius: 17, backgroundColor: "#E8F2FF" },
+  homeIntro: {
+    marginBottom: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  roleIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modeSwitch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: "#E9F3FF",
+    borderRadius: 12,
+    marginBottom: 18,
+  },
+  modeSwitchText: {
+    flex: 1,
+    color: "#1677D2",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  avatarImage: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
+    backgroundColor: "#E8F2FF",
+  },
   homeIntroText: { flex: 1 },
   homeGreeting: { color: "#172536", fontSize: 21, fontWeight: "800" },
   homeRole: { color: "#627184", fontSize: 14, marginTop: 6 },
-  staffShortcut: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, minHeight: 88, borderRadius: 18, backgroundColor: "#1677D2", marginBottom: 24 },
+  currentRoleBadge: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", maxWidth: "100%", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, marginTop: 8 },
+  currentRoleText: { color: "#172536", fontSize: 13, lineHeight: 18, fontWeight: "600", flexShrink: 1 },
+  staffShortcut: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    minHeight: 88,
+    borderRadius: 18,
+    backgroundColor: "#1677D2",
+    marginBottom: 24,
+  },
   staffShortcutPressed: { backgroundColor: "#1265B5" },
-  staffShortcutIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  staffShortcutIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   staffShortcutText: { flex: 1 },
   staffShortcutTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
-  staffShortcutDescription: { color: "#E1EFFF", fontSize: 13, lineHeight: 19, marginTop: 4 },
-  homeDock: { backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: "#E5EAF1", shadowColor: "#172536", shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.07, shadowRadius: 10, elevation: 8 },
-  homeDockHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 9 },
+  staffShortcutDescription: {
+    color: "#E1EFFF",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  homeDock: {
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E5EAF1",
+    shadowColor: "#172536",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  homeDockHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 9,
+  },
   homeDockTitle: { color: "#172536", fontSize: 12, fontWeight: "800" },
   homeDockHint: { color: "#627184", fontSize: 11 },
-  homeDockContent: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 5, gap: 5, alignItems: "flex-start" },
+  homeDockContent: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 5,
+    gap: 5,
+    alignItems: "flex-start",
+  },
   homeDockContentCentered: { flexGrow: 1, justifyContent: "center" },
-  homeDockItem: { width: 76, minHeight: 74, alignItems: "center", justifyContent: "flex-start" },
-  homeDockIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#EAF4FF", alignItems: "center", justifyContent: "center" },
+  homeDockItem: {
+    width: 76,
+    minHeight: 74,
+    alignItems: "center",
+    justifyContent: "flex-start",
+  },
+  homeDockIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "#EAF4FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   homeDockIconSelected: { backgroundColor: "#1677D2" },
-  homeDockLabel: { color: "#627184", fontSize: 10, fontWeight: "700", textAlign: "center", marginTop: 5, lineHeight: 13 },
+  homeDockLabel: {
+    color: "#627184",
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 5,
+    lineHeight: 13,
+  },
   homeDockLabelSelected: { color: "#1677D2" },
 });

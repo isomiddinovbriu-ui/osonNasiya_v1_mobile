@@ -1,7 +1,7 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ApiError, apiRequest, type User } from "./api";
 import FullScreenLoading, { type DeleteConfirmation } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
@@ -36,7 +36,7 @@ export default function StaffPage() {
       try {
         const stored = await getStoredToken();
         if (!stored) { router.replace("/"); return; }
-        const result = await apiRequest<{ user: User }>("/auth/me", {
+        const result = await getAuthSession({
           headers: { Authorization: `Bearer ${stored}` },
         });
         if (result.user.role !== "org_admin" && result.user.role !== "super_admin") { router.replace("/"); return; }

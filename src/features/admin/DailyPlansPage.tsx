@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import ContactDatePicker from "./ContactDatePicker";
 import { formatMoney } from "./customers";
 import { type DailyPlan, type PlanCustomer, formatPlanDate, getDailyPlans, isObjectId, tashkentToday, validPlanDate } from "./dailyPlans";
@@ -53,7 +53,7 @@ export default function DailyPlansPage() {
       if (!access) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${access}` };
       const [session, regionResult, list] = await Promise.all([
-        apiRequest<{ user: User }>("/auth/me", { headers }),
+        getAuthSession({ headers }),
         apiRequest<{ regions: Region[] }>("/regions", { headers }),
         getDailyPlans(access),
       ]);

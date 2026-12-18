@@ -1,7 +1,10 @@
 import { getStoredToken, refreshStoredSession } from "./session";
+import { toSessionUser } from "./authMode";
 
 export type UserRole = "super_admin" | "org_admin" | "employee" | "yiguvchi" | "sotuvchi" | "product_creator";
-export type User = { id: string; login: string; phoneNumber?: string; role: UserRole; organizationId?: string | null; name: string; description: string; avatarUrl: string | null; createdAt: string | null; updatedAt: string | null };
+export type EmployeeMode = "product_creator" | "sotuvchi" | "yiguvchi";
+export type User = { id: string; login: string; phoneNumber?: string; role: UserRole; roles?: EmployeeMode[]; organizationId?: string | null; name: string; description: string; avatarUrl: string | null; createdAt: string | null; updatedAt: string | null };
+export type AuthSession = { user: User; activeMode: EmployeeMode | null; availableModes?: EmployeeMode[] };
 export type AuthResult = {
   token: string;
   accessToken: string;
@@ -9,6 +12,8 @@ export type AuthResult = {
   refreshExpiresAt: string;
   refreshToken?: string;
   user: User;
+  activeMode: EmployeeMode | null;
+  availableModes: EmployeeMode[];
 };
 
 export class ApiError extends Error {
@@ -93,4 +98,9 @@ export async function apiRequest<T>(
 
 export function apiRequestText(path: string, options: RequestInit = {}) {
   return apiRequest<string>(path, options, "text");
+}
+
+export async function getAuthSession(options: RequestInit = {}) {
+  const session = await apiRequest<AuthSession>("/auth/me", options);
+  return { ...session, user: toSessionUser(session) };
 }

@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import AuditChangeList from "./AuditChangeList";
 import { formatDate } from "./customers";
 import LoadingMark from "./LoadingMark";
@@ -58,7 +58,7 @@ export default function CustomerAuditPage() {
         return;
       }
       const headers = { Authorization: `Bearer ${token}` };
-      const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+      const session = await getAuthSession({ headers });
       if (session.user.role !== "org_admin" && session.user.role !== "super_admin") {
         setError("Audit tarixi faqat admin uchun ochiq.");
         setResult(null);

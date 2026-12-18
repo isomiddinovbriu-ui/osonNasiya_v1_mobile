@@ -1,7 +1,7 @@
+import { getAuthSession, ApiError } from "./api";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ApiError, apiRequest, type User } from "./api";
 import CatalogMenu from "./CatalogMenu";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
@@ -19,7 +19,7 @@ export default function CatalogHome() {
       try {
         const token = await getStoredToken();
         if (!token) { router.replace("/"); return; }
-        const result = await apiRequest<{ user: User }>("/auth/me", {
+        const result = await getAuthSession({
           headers: { Authorization: `Bearer ${token}` },
         });
         if (result.user.role !== "org_admin" && result.user.role !== "product_creator") {

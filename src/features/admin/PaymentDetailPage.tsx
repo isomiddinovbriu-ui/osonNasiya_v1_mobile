@@ -1,9 +1,9 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import { formatDate, formatMoney, validPaymentMonth, type Customer, type CustomerPayment } from "./customers";
 import LoadingMark from "./LoadingMark";
 import { formatMoneyWithUnits } from "./money";
@@ -239,7 +239,7 @@ export default function PaymentDetailPage() {
       const headers = { Authorization: `Bearer ${token}` };
       const [customerResult, session, usersResult] = await Promise.all([
         apiRequest<{ customer: Customer }>(`/customers/${mijoz_id}`, { headers }),
-        apiRequest<{ user: User }>("/auth/me", { headers }),
+        getAuthSession({ headers }),
         apiRequest<{ users: User[] }>("/users", { headers }).catch(() => null),
       ]);
       const selected = customerResult.customer.payments.find((item) =>

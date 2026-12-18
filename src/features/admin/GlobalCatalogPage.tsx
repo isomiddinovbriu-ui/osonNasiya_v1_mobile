@@ -1,7 +1,7 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { ApiError, apiRequest, type User } from "./api";
 import LoadingMark from "./LoadingMark";
 import { deleteStoredToken, getStoredToken } from "./session";
 
@@ -27,7 +27,7 @@ export default function GlobalCatalogPage() {
         const token = await getStoredToken();
         if (!token) { router.replace("/"); return; }
         const headers = { Authorization: `Bearer ${token}` };
-        const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+        const session = await getAuthSession({ headers });
         if (session.user.role !== "super_admin") { router.replace("/"); return; }
         const [orgs, productResult, categoryResult, regionResult] = await Promise.all([
           apiRequest<{ organizations: { id: string; name: string }[] }>("/organizations", { headers }),

@@ -1,6 +1,6 @@
 import { BlurTargetView, BlurView } from "expo-blur";
+import * as Clipboard from "expo-clipboard";
 import { File } from "expo-file-system";
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { API_URL, ApiError, apiRequest, type User } from "./api";
+import AvatarImage from "./AvatarImage";
 import type { DeleteConfirmation } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
@@ -28,15 +29,87 @@ const roleNames: Record<StaffRole, string> = {
   employee: "Xodim",
   yiguvchi: "Yig'uvchi",
   sotuvchi: "Sotuvchi",
-  product_creator: "Mahsulot qo'shuvchi",
+  product_creator: "Mahsulot yaratuvchi",
 };
+
+function StaffPermissions({ role = "employee" }: { role?: StaffRole }) {
+  return (
+    <View style={styles.permissionsCard}>
+      <Text style={styles.permissionsTitle}>Xodimning rollari</Text>
+
+      {(role === "employee" || role === "product_creator") && <View style={styles.permissionItem}>
+        <View
+          style={[styles.permissionIcon, styles.productPermission]}
+        >
+          <SymbolView
+            name={{
+              ios: "shippingbox.fill",
+              android: "inventory_2",
+              web: "inventory_2",
+            }}
+            size={20}
+            tintColor="#7654B5"
+          />
+        </View>
+        <View style={styles.permissionCopy}>
+          <Text style={styles.permissionName}>
+            Mahsulot yaratuvchi
+          </Text>
+          <Text style={styles.permissionDescription}>
+            Katalogga mahsulot qo‘shish
+          </Text>
+        </View>
+      </View>}
+      {(role === "employee" || role === "sotuvchi") && <View style={styles.permissionItem}>
+        <View style={[styles.permissionIcon, styles.salesPermission]}>
+          <SymbolView
+            name={{
+              ios: "bag.fill",
+              android: "storefront",
+              web: "storefront",
+            }}
+            size={20}
+            tintColor="#BA6B1F"
+          />
+        </View>
+        <View style={styles.permissionCopy}>
+          <Text style={styles.permissionName}>Sotuvchi</Text>
+          <Text style={styles.permissionDescription}>
+            Mijozga savdo qilish
+          </Text>
+        </View>
+      </View>}
+      {(role === "employee" || role === "yiguvchi") && <View style={styles.permissionItem}>
+        <View
+          style={[styles.permissionIcon, styles.collectionPermission]}
+        >
+          <SymbolView
+            name={{
+              ios: "creditcard.fill",
+              android: "payments",
+              web: "payments",
+            }}
+            size={20}
+            tintColor="#188064"
+          />
+        </View>
+        <View style={styles.permissionCopy}>
+          <Text style={styles.permissionName}>Yig‘uvchi</Text>
+          <Text style={styles.permissionDescription}>
+            Mijozlardan to‘lov qabul qilish
+          </Text>
+        </View>
+      </View>}
+    </View>
+  );
+}
 
 function avatarUri(user: User, version: number) {
   if (!user.avatarUrl || !API_URL) return null;
   const url = user.avatarUrl.startsWith("http")
     ? user.avatarUrl
     : `${API_URL}${user.avatarUrl.startsWith("/") ? "" : "/"}${user.avatarUrl}`;
-  return `${url}${url.includes("?") ? "&" : "?"}v=${version}`;
+  return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(user.updatedAt ?? "")}-${version}`;
 }
 
 function userInitials(name: string) {
@@ -106,6 +179,7 @@ export default function StaffManagement({
   const [userDetail, setUserDetail] = useState<User | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"" | "success" | "error">("");
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState("");
   const [avatarVersion, setAvatarVersion] = useState(0);
@@ -175,8 +249,14 @@ export default function StaffManagement({
     if (saveInFlight.current) return;
     setFormError("");
     let payload: ReturnType<typeof createStaffPayload>;
-    try { payload = createStaffPayload(name, phone, password, !!editingUser); }
-    catch (error) { setFormError(error instanceof Error ? error.message : "Ma’lumotlarni tekshiring."); return; }
+    try {
+      payload = createStaffPayload(name, phone, password, !!editingUser);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Ma’lumotlarni tekshiring.",
+      );
+      return;
+    }
     saveInFlight.current = true;
     Keyboard.dismiss();
     setFormOpen(false);
@@ -208,7 +288,11 @@ export default function StaffManagement({
       }
       setFormOpen(true);
       setFormError(
-        error instanceof ApiError && error.status === 409 ? "Bu telefon raqami band. Boshqa raqam kiriting." : error instanceof Error ? error.message : "Xodimni saqlab bo‘lmadi.",
+        error instanceof ApiError && error.status === 409
+          ? "Bu telefon raqami band. Boshqa raqam kiriting."
+          : error instanceof Error
+            ? error.message
+            : "Xodimni saqlab bo‘lmadi.",
       );
     } finally {
       saveInFlight.current = false;
@@ -243,6 +327,7 @@ export default function StaffManagement({
     if (!keepCurrent) setUserDetail(null);
     setDetailError("");
     if (!keepCurrent) {
+      setCopyStatus("");
       setAvatarError("");
       setConfirmAvatarDelete(false);
     }
@@ -288,6 +373,18 @@ export default function StaffManagement({
     setDetailLoading(false);
     setAvatarError("");
     setConfirmAvatarDelete(false);
+  }
+
+  async function copyUserId(id: string) {
+    const request = detailRequest.current;
+    try {
+      const copied = await Clipboard.setStringAsync(id);
+      if (request === detailRequest.current) {
+        setCopyStatus(copied ? "success" : "error");
+      }
+    } catch {
+      if (request === detailRequest.current) setCopyStatus("error");
+    }
   }
 
   function updateUserAvatar(updated: User) {
@@ -397,8 +494,7 @@ export default function StaffManagement({
     onRequestDelete({
       message: "Xodimni o‘chirishni tasdiqlaysizmi?",
       subject: user.name,
-      detail:
-        "Xodim tizimga kira olmaydi.",
+      detail: "Xodim tizimga kira olmaydi.",
       onConfirm: () => {
         void deleteUser(user);
       },
@@ -505,8 +601,8 @@ export default function StaffManagement({
           <View key={item.id} style={styles.listCard}>
             <View style={styles.userRow}>
               {avatarUri(item, avatarVersion) ? (
-                <Image
-                  source={{ uri: avatarUri(item, avatarVersion)! }}
+                <AvatarImage
+                  uri={avatarUri(item, avatarVersion)!}
                   style={styles.avatarSmall}
                   contentFit="cover"
                 />
@@ -519,12 +615,20 @@ export default function StaffManagement({
               )}
               <View style={styles.userInfo}>
                 <Text style={styles.itemType}>
-                  {item.role === "super_admin" ? "SUPER ADMIN" : item.role === "org_admin" ? "TASHKILOT ADMINI" : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
+                  {item.role === "super_admin"
+                    ? "SUPER ADMIN"
+                    : item.role === "org_admin"
+                      ? "TASHKILOT ADMINI"
+                      : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
                 </Text>
                 <Text style={styles.userLogin} numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text style={styles.userDetail}>{item.phoneNumber ? `+998 ${formatPhoneInput(item.phoneNumber)}` : item.login || "Telefon kiritilmagan"}</Text>
+                <Text style={styles.userDetail}>
+                  {item.phoneNumber
+                    ? `+998 ${formatPhoneInput(item.phoneNumber)}`
+                    : item.login || "Telefon kiritilmagan"}
+                </Text>
               </View>
             </View>
             {!!item.description?.trim() && (
@@ -657,10 +761,11 @@ export default function StaffManagement({
                       </Pressable>
                     </View>
                     {avatarUri(userDetail, avatarVersion) ? (
-                      <Image
-                        source={{ uri: avatarUri(userDetail, avatarVersion)! }}
+                      <AvatarImage
+                        uri={avatarUri(userDetail, avatarVersion)!}
                         style={styles.avatarLarge}
                         contentFit="cover"
+                        onError={() => setAvatarError("Avatar rasmini ochib bo‘lmadi. Qayta yangilab ko‘ring.")}
                       />
                     ) : (
                       <View style={styles.avatarLargeFallback}>
@@ -670,7 +775,11 @@ export default function StaffManagement({
                       </View>
                     )}
                     <Text style={styles.detailName}>{userDetail.name}</Text>
-                    <Text style={styles.detailLogin}>{userDetail.phoneNumber ? `+998 ${formatPhoneInput(userDetail.phoneNumber)}` : userDetail.login || "Telefon kiritilmagan"}</Text>
+                    <Text style={styles.detailLogin}>
+                      {userDetail.phoneNumber
+                        ? `+998 ${formatPhoneInput(userDetail.phoneNumber)}`
+                        : userDetail.login || "Telefon kiritilmagan"}
+                    </Text>
                   </View>
                   <View style={styles.detailCard}>
                     <Text style={styles.detailSectionTitle}>Avatar</Text>
@@ -687,40 +796,60 @@ export default function StaffManagement({
                         Avatar saqlanmoqda...
                       </Text>
                     )}
-                    <Pressable
-                      onPress={() => void uploadAvatar(userDetail)}
-                      disabled={avatarBusy}
-                      style={[
-                        styles.avatarUploadButton,
-                        avatarBusy && styles.disabled,
-                      ]}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.primaryText}>
-                        {userDetail.avatarUrl
-                          ? "Avatarni almashtirish"
-                          : "Avatar yuklash"}
-                      </Text>
-                    </Pressable>
-                    {!!userDetail.avatarUrl && (
+                    <View style={styles.avatarActions}>
                       <Pressable
-                        onPress={() => setConfirmAvatarDelete(true)}
+                        onPress={() => void uploadAvatar(userDetail)}
                         disabled={avatarBusy}
-                        style={styles.avatarRemoveButton}
+                        style={({ pressed }) => [
+                          styles.avatarUploadButton,
+                          (avatarBusy || pressed) && styles.disabled,
+                        ]}
                         accessibilityRole="button"
+                        accessibilityLabel={userDetail.avatarUrl ? "Avatarni almashtirish" : "Avatar yuklash"}
                       >
-                        <Text style={styles.deleteText}>
-                          Avatarni o‘chirish
+                        <SymbolView
+                          name={{ ios: "photo.badge.plus", android: "add_photo_alternate", web: "add_photo_alternate" }}
+                          size={19}
+                          tintColor="#1677D2"
+                        />
+                        <Text style={styles.avatarUploadText}>
+                          {userDetail.avatarUrl
+                            ? "Almashtirish"
+                            : "Rasm yuklash"}
                         </Text>
                       </Pressable>
-                    )}
+                      {!!userDetail.avatarUrl && (
+                        <Pressable
+                          onPress={() => setConfirmAvatarDelete(true)}
+                          disabled={avatarBusy}
+                          style={({ pressed }) => [styles.avatarRemoveButton, (avatarBusy || pressed) && styles.disabled]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Avatarni o‘chirish"
+                        >
+                          <SymbolView
+                            name={{ ios: "trash", android: "delete", web: "delete" }}
+                            size={18}
+                            tintColor="#C3333D"
+                          />
+                          <Text style={styles.deleteText}>
+                            O‘chirish
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
                   <View style={styles.detailCard}>
                     <Text style={styles.detailSectionTitle}>Xodim haqida</Text>
-                    <Text style={styles.detailLabel}>Rol</Text>
-                    <Text style={styles.detailValue}>
-                      {userDetail.role === "super_admin" ? "Super admin" : userDetail.role === "org_admin" ? "Tashkilot admini" : roleNames[userDetail.role]}
-                    </Text>
+                    <View style={styles.detailPermissions}>
+                      {userDetail.role === "super_admin" || userDetail.role === "org_admin" ? (
+                        <>
+                          <Text style={styles.detailLabel}>Rol</Text>
+                          <Text style={styles.detailValue}>{userDetail.role === "super_admin" ? "Super admin" : "Tashkilot admini"}</Text>
+                        </>
+                      ) : (
+                        <StaffPermissions role={userDetail.role} />
+                      )}
+                    </View>
                     <View style={styles.detailDivider} />
                     <Text style={styles.detailLabel}>Izoh</Text>
                     <Text style={styles.detailValue}>
@@ -742,7 +871,47 @@ export default function StaffManagement({
                     </Text>
                     <View style={styles.detailDivider} />
                     <Text style={styles.detailLabel}>ID</Text>
-                    <Text style={styles.detailId}>{userDetail.id}</Text>
+                    <View style={styles.detailIdRow}>
+                      <Text selectable style={styles.detailId}>
+                        {userDetail.id}
+                      </Text>
+                      <Pressable
+                        onPress={() => void copyUserId(userDetail.id)}
+                        style={({ pressed }) => [
+                          styles.copyIdButton,
+                          pressed && styles.disabled,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Xodim ID sini nusxalash"
+                      >
+                        <SymbolView
+                          name={{
+                            ios: "doc.on.doc",
+                            android: "content_copy",
+                            web: "content_copy",
+                          }}
+                          size={18}
+                          tintColor="#1677D2"
+                        />
+                      </Pressable>
+                    </View>
+                    {!!copyStatus && (
+                      <Text
+                        style={
+                          copyStatus === "error"
+                            ? styles.error
+                            : styles.copyIdStatus
+                        }
+                        accessibilityLiveRegion="polite"
+                        accessibilityRole={
+                          copyStatus === "error" ? "alert" : undefined
+                        }
+                      >
+                        {copyStatus === "success"
+                          ? "ID nusxalandi"
+                          : "ID ni nusxalab bo‘lmadi. Qayta urinib ko‘ring."}
+                      </Text>
+                    )}
                   </View>
                 </>
               )}
@@ -807,30 +976,30 @@ export default function StaffManagement({
           style={styles.modalScreen}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-    <View style={styles.modalHeading}>
-      <Pressable
-        onPress={() => {
-          setFormOpen(false);
-          cancelEdit();
-        }}
-        disabled={creating}
-        accessibilityRole="button"
-      >
-        <Text style={styles.modalBackText}>‹ Xodimlarga qaytish</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          setFormOpen(false);
-          cancelEdit();
-        }}
-        disabled={creating}
-        accessibilityRole="button"
-        accessibilityLabel="Formani yopish"
-        style={styles.closeButton}
-      >
-        <Text style={styles.closeText}>×</Text>
-      </Pressable>
-    </View>
+          <View style={styles.modalHeading}>
+            <Pressable
+              onPress={() => {
+                setFormOpen(false);
+                cancelEdit();
+              }}
+              disabled={creating}
+              accessibilityRole="button"
+            >
+              <Text style={styles.modalBackText}>‹ Xodimlarga qaytish</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setFormOpen(false);
+                cancelEdit();
+              }}
+              disabled={creating}
+              accessibilityRole="button"
+              accessibilityLabel="Formani yopish"
+              style={styles.closeButton}
+            >
+              <Text style={styles.closeText}>×</Text>
+            </Pressable>
+          </View>
           <ScrollView
             style={styles.modalScreen}
             contentContainerStyle={styles.modalContent}
@@ -841,7 +1010,9 @@ export default function StaffManagement({
                 {editingUser ? "Xodimni tahrirlash" : "Yangi xodim"}
               </Text>
               <Text style={styles.subtitle}>
-                {editingUser ? "Xodimning ismi, telefoni yoki parolini yangilang." : "Xodim telefon raqami va siz bergan parol bilan kiradi."}
+                {editingUser
+                  ? "Xodimning ismi, telefoni yoki parolini yangilang."
+                  : "Xodim telefon raqami va siz bergan parol bilan kiradi."}
               </Text>
 
               <Text style={styles.label}>Ism-familiya</Text>
@@ -859,12 +1030,20 @@ export default function StaffManagement({
                 editable={!creating}
               />
               <Text style={styles.label}>Telefon raqami</Text>
-              <View style={[styles.phoneBox, phoneInputDigits(phone).length === 9 && styles.phoneComplete]}>
+              <View
+                style={[
+                  styles.phoneBox,
+                  phoneInputDigits(phone).length === 9 && styles.phoneComplete,
+                ]}
+              >
                 <Text style={styles.phonePrefix}>+998</Text>
                 <TextInput
                   style={styles.phoneInput}
                   value={formatPhoneInput(phone)}
-                  onChangeText={(value) => { setPhone(phoneInputDigits(value)); setFormError(""); }}
+                  onChangeText={(value) => {
+                    setPhone(phoneInputDigits(value));
+                    setFormError("");
+                  }}
                   placeholder="(90) 123-45-67"
                   placeholderTextColor="#9AA6B5"
                   keyboardType="number-pad"
@@ -874,8 +1053,12 @@ export default function StaffManagement({
                   accessibilityLabel="Xodimning telefon raqami"
                 />
               </View>
-              <Text style={styles.fieldHint}>Xodim shu raqam orqali hisobiga kiradi.</Text>
-              <Text style={styles.label}>{editingUser ? "Yangi parol (ixtiyoriy)" : "Parol"}</Text>
+              <Text style={styles.fieldHint}>
+                Xodim shu raqam orqali hisobiga kiradi.
+              </Text>
+              <Text style={styles.label}>
+                {editingUser ? "Yangi parol (ixtiyoriy)" : "Parol"}
+              </Text>
               <View style={styles.passwordBox}>
                 <TextInput
                   style={styles.passwordInput}
@@ -891,7 +1074,9 @@ export default function StaffManagement({
                   }
                   placeholderTextColor="#9AA6B5"
                   autoComplete="new-password"
-                  accessibilityLabel={editingUser ? "Xodimning yangi paroli" : "Xodim uchun parol"}
+                  accessibilityLabel={
+                    editingUser ? "Xodimning yangi paroli" : "Xodim uchun parol"
+                  }
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -908,8 +1093,16 @@ export default function StaffManagement({
                   <SymbolView
                     name={
                       showPassword
-                        ? { ios: "eye.slash", android: "visibility_off", web: "visibility_off" }
-                        : { ios: "eye", android: "visibility", web: "visibility" }
+                        ? {
+                            ios: "eye.slash",
+                            android: "visibility_off",
+                            web: "visibility_off",
+                          }
+                        : {
+                            ios: "eye",
+                            android: "visibility",
+                            web: "visibility",
+                          }
                     }
                     size={22}
                     tintColor="#1677D2"
@@ -917,23 +1110,12 @@ export default function StaffManagement({
                 </Pressable>
               </View>
 
-              <View style={styles.permissionsCard}>
-                <Text style={styles.permissionsTitle}>Xodimning vakolatlari</Text>
-                <Text style={styles.permissionsText}>Uchala vakolat avtomatik beriladi.</Text>
-                <View style={styles.permissionItem}>
-                  <View style={[styles.permissionIcon, styles.productPermission]}><SymbolView name={{ ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" }} size={20} tintColor="#7654B5" /></View>
-                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Mahsulot yaratuvchi</Text><Text style={styles.permissionDescription}>Katalogga mahsulot qo‘shish</Text></View>
-                </View>
-                <View style={styles.permissionItem}>
-                  <View style={[styles.permissionIcon, styles.salesPermission]}><SymbolView name={{ ios: "bag.fill", android: "storefront", web: "storefront" }} size={20} tintColor="#BA6B1F" /></View>
-                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Sotuvchi</Text><Text style={styles.permissionDescription}>Mijozga savdo qilish</Text></View>
-                </View>
-                <View style={styles.permissionItem}>
-                  <View style={[styles.permissionIcon, styles.collectionPermission]}><SymbolView name={{ ios: "creditcard.fill", android: "payments", web: "payments" }} size={20} tintColor="#188064" /></View>
-                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Yig‘uvchi</Text><Text style={styles.permissionDescription}>Mijozlardan to‘lov qabul qilish</Text></View>
-                </View>
-              </View>
-              {editingUser && <Text style={styles.fieldHint}>Telefon yoki parol o‘zgarsa, xodim qayta kirishi kerak.</Text>}
+              <StaffPermissions />
+              {editingUser && (
+                <Text style={styles.fieldHint}>
+                  Telefon yoki parol o‘zgarsa, xodim qayta kirishi kerak.
+                </Text>
+              )}
 
               {!!formError && (
                 <Text style={styles.error} accessibilityRole="alert">
@@ -946,7 +1128,11 @@ export default function StaffManagement({
                 disabled={creating}
               >
                 <Text style={styles.primaryText}>
-                  {creating ? "Saqlanmoqda..." : editingUser ? "O‘zgarishlarni saqlash" : "Xodimni qo‘shish"}
+                  {creating
+                    ? "Saqlanmoqda..."
+                    : editingUser
+                      ? "O‘zgarishlarni saqlash"
+                      : "Xodimni qo‘shish"}
                 </Text>
               </Pressable>
               {editingUser && (
@@ -1054,24 +1240,52 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     fontWeight: "700",
   },
-  detailId: { color: "#627184", fontSize: 13, lineHeight: 20 },
+  detailIdRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  detailId: { color: "#627184", fontSize: 13, lineHeight: 20, flexShrink: 1 },
+  copyIdButton: {
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: "#E9F3FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  copyIdStatus: { color: "#1677D2", fontSize: 12, marginTop: 4 },
   detailDivider: { height: 1, backgroundColor: "#EDF1F5", marginTop: 16 },
   avatarHint: { color: "#627184", fontSize: 13, marginTop: 4 },
+  avatarActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
   avatarUploadButton: {
+    flexGrow: 1,
+    flexBasis: 140,
     minHeight: 46,
-    marginTop: 16,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     borderRadius: 11,
-    backgroundColor: "#1677D2",
+    backgroundColor: "#E9F3FF",
+    borderWidth: 1,
+    borderColor: "#D3E7FC",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarRemoveButton: {
-    minHeight: 44,
-    marginTop: 8,
+    flexGrow: 1,
+    flexBasis: 110,
+    minHeight: 46,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 11,
+    backgroundColor: "#FFF4F4",
+    borderWidth: 1,
+    borderColor: "#F5DCDC",
     alignItems: "center",
     justifyContent: "center",
   },
-  deleteText: { color: "#C3333D", fontSize: 14, fontWeight: "700" },
+  avatarUploadText: { color: "#1677D2", fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  deleteText: { color: "#C3333D", fontSize: 14, fontWeight: "700", flexShrink: 1 },
   avatarConfirmOverlay: {
     position: "absolute",
     top: 0,
@@ -1186,22 +1400,72 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   label: { color: "#172536", fontSize: 14, fontWeight: "700", marginBottom: 8 },
-  phoneBox: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: "#D7DFE8", borderRadius: 12, paddingHorizontal: 14 },
+  phoneBox: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#D7DFE8",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+  },
   phonePrefix: { color: "#33465C", fontSize: 16, fontWeight: "600" },
-  phoneInput: { flex: 1, minWidth: 0, height: 50, color: "#172536", fontSize: 16 },
+  phoneInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    color: "#172536",
+    fontSize: 16,
+  },
   phoneComplete: { borderColor: "#188064" },
-  fieldHint: { color: "#627184", fontSize: 12, lineHeight: 19, marginTop: 8, marginBottom: 18 },
-  permissionsCard: { backgroundColor: "#F0F7FF", borderRadius: 12, padding: 14 },
-  permissionsTitle: { color: "#245884", fontSize: 13, fontWeight: "700", marginBottom: 5 },
+  fieldHint: {
+    color: "#627184",
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 8,
+    marginBottom: 18,
+  },
+  detailPermissions: { marginTop: 12 },
+  permissionsCard: {
+    backgroundColor: "#F0F7FF",
+    borderRadius: 12,
+    padding: 14,
+  },
+  permissionsTitle: {
+    color: "#245884",
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 5,
+  },
   permissionsText: { color: "#496681", fontSize: 13, lineHeight: 20 },
-  permissionItem: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: "#FFFFFF", borderRadius: 10, marginTop: 10 },
-  permissionIcon: { width: 38, height: 38, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  permissionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  permissionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   productPermission: { backgroundColor: "#F0EAFC" },
   salesPermission: { backgroundColor: "#FFF0DE" },
   collectionPermission: { backgroundColor: "#E3F5EE" },
   permissionCopy: { flex: 1 },
   permissionName: { color: "#172536", fontSize: 14, fontWeight: "700" },
-  permissionDescription: { color: "#627184", fontSize: 12, lineHeight: 18, marginTop: 3 },
+  permissionDescription: {
+    color: "#627184",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 3,
+  },
   input: {
     height: 50,
     borderWidth: 1,

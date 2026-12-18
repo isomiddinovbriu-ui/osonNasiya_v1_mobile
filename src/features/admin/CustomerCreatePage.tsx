@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { router } from "expo-router";
@@ -15,7 +16,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { ApiError, apiRequest, type User } from "./api";
 import { type Customer, type PaymentMethod } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
@@ -266,7 +266,7 @@ export default function CustomerCreatePage() {
           router.replace("/");
           return;
         }
-        const result = await apiRequest<{ user: User }>("/auth/me", {
+        const result = await getAuthSession({
           headers: { Authorization: `Bearer ${stored}` },
         });
         if (result.user.role !== "sotuvchi") {

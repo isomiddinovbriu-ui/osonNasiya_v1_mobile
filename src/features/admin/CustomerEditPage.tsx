@@ -1,9 +1,9 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import CurrentLocationPreview from "./CurrentLocationPreview";
 import { formatMoney, type Customer } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
@@ -130,7 +130,7 @@ export default function CustomerEditPage() {
         const headers = { Authorization: `Bearer ${stored}` };
         const [detail, session] = await Promise.all([
           apiRequest<{ customer: Customer }>(`/customers/${mijoz_id}`, { headers }),
-          apiRequest<{ user: User }>("/auth/me", { headers }),
+          getAuthSession({ headers }),
         ]);
         if (!active) return;
         const item = detail.customer;

@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import * as Location from "expo-location";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -13,7 +14,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import { getCustomerProgress } from "./customerProgress";
 import CatalogFilterPicker, {
   type CatalogFilterValues,
@@ -226,7 +226,7 @@ export default function CustomerListPage() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    apiRequest<{ user: User }>("/auth/me", {
+    getAuthSession({
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(({ user }) => {

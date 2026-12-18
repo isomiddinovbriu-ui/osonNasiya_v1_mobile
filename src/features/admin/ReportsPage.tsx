@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError, apiRequest, apiRequestText } from "./api";
 import { File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -5,7 +6,6 @@ import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, apiRequestText, type User } from "./api";
 import { formatMoney } from "./customers";
 import DateFilterField, { formatUzDate } from "./DateFilterField";
 import LoadingMark from "./LoadingMark";
@@ -145,7 +145,7 @@ export default function ReportsPage() {
       if (!isCurrent()) return;
       if (!token) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${token}` };
-      const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+      const session = await getAuthSession({ headers });
       if (!isCurrent()) return;
       if (session.user.role !== "super_admin" && session.user.role !== "org_admin") {
         setError("Hisobotlar faqat admin uchun ochiq.");

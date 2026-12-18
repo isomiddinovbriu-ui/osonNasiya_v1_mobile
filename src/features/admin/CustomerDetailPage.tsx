@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { randomUUID } from "expo-crypto";
 import * as Linking from "expo-linking";
@@ -18,7 +19,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import { getCustomerProgress } from "./customerProgress";
 import {
   formatDate,
@@ -132,7 +132,7 @@ async function resolveDetailNames(
     apiRequest<{ users: User[] }>("/users", { headers }).catch(
       async (cause) => {
         if (cause instanceof ApiError && cause.status === 403) {
-          const result = await apiRequest<{ user: User }>("/auth/me", {
+          const result = await getAuthSession({
             headers,
           });
           return { users: [result.user] };
@@ -374,7 +374,7 @@ export default function CustomerDetailPage({
         apiRequest<{ customer: Customer }>(`/customers/${mijoz_id}`, {
           headers,
         }),
-        apiRequest<{ user: User }>("/auth/me", { headers }),
+        getAuthSession({ headers }),
       ]);
       if (version !== loadVersion.current) return;
       setIsSuperAdmin(session.user.role === "org_admin");

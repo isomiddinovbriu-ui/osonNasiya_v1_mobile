@@ -1,6 +1,6 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { ApiError, apiRequest, type User } from "./api";
 
 const visibleLimit = 3;
 const roleNames: Record<User["role"], string> = {
@@ -47,7 +47,7 @@ export default function StaffFilterPicker({ token, value, onChange, onSessionExp
         await onSessionExpired();
       } else if (cause instanceof ApiError && cause.status === 403) {
         try {
-          const result = await apiRequest<{ user: User }>("/auth/me", { headers });
+          const result = await getAuthSession({ headers });
           setUsers([result.user]);
         } catch (fallbackCause) {
           if (fallbackCause instanceof ApiError && fallbackCause.status === 401) await onSessionExpired();

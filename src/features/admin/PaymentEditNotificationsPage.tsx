@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import AuditChangeList from "./AuditChangeList";
 import { formatDate } from "./customers";
 import LoadingMark from "./LoadingMark";
@@ -42,7 +42,7 @@ export default function PaymentEditNotificationsPage() {
       const access = await getStoredToken();
       if (!access) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${access}` };
-      const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+      const session = await getAuthSession({ headers });
       if (session.user.role !== "org_admin") { router.replace("/"); return; }
       const data = await getPaymentEditNotifications(access, page, filter === "all" ? undefined : filter === "read");
       const lastPage = Math.max(1, Math.ceil(data.total / data.limit));

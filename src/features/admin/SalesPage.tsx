@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -15,7 +16,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import CurrentLocationPreview from "./CurrentLocationPreview";
 import { getCustomerProgress } from "./customerProgress";
 import { formatDate, formatMoney, type Customer, type CustomerListResponse } from "./customers";
@@ -211,7 +211,7 @@ export default function SalesPage() {
         if (!stored) { router.replace("/"); return; }
         const headers = { Authorization: `Bearer ${stored}` };
         const [session, regionResult, productResult] = await Promise.all([
-          apiRequest<{ user: User }>("/auth/me", { headers }),
+          getAuthSession({ headers }),
           apiRequest<{ regions: Option[] }>("/regions", { headers }),
           apiRequest<{ products: Option[] }>("/products", { headers }),
         ]);

@@ -49,6 +49,7 @@ async function getRefreshToken() {
 }
 
 export async function getStoredToken() {
+  if (refreshPromise) return refreshPromise;
   if (memoryToken) return memoryToken;
   if (Platform.OS === "web") return refreshStoredSession();
   memoryToken = await SecureStore.getItemAsync(ACCESS_KEY);
@@ -67,6 +68,17 @@ export async function setStoredSession(tokens: SessionTokens) {
     await SecureStore.setItemAsync(ACCESS_KEY, accessToken);
   }
   memoryRefreshToken = Platform.OS === "web" ? null : tokens.refreshToken!;
+  memoryToken = accessToken;
+}
+
+// /auth/mode only replaces the access token; the refresh session stays the same.
+export async function setStoredAccessToken(accessToken: string) {
+  if (!accessToken) throw new Error("Sessiya tokeni kelmadi.");
+  if (refreshPromise) await refreshPromise;
+  generation += 1;
+  if (Platform.OS !== "web") {
+    await SecureStore.setItemAsync(ACCESS_KEY, accessToken);
+  }
   memoryToken = accessToken;
 }
 

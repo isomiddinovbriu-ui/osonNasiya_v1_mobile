@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
@@ -72,7 +72,7 @@ export default function OrganizationsPage() {
         const access = await getStoredToken();
         if (!active) return;
         if (!access) { router.replace("/"); return; }
-        const session = await apiRequest<{ user: User }>("/auth/me", { headers: { Authorization: `Bearer ${access}` } });
+        const session = await getAuthSession({ headers: { Authorization: `Bearer ${access}` } });
         if (!active) return;
         if (session.user.role !== "super_admin") { router.replace("/"); return; }
         const result = await apiRequest<OrganizationList>(`/organizations?page=${page}&limit=${PAGE_SIZE}`, { headers: { Authorization: `Bearer ${access}` } });

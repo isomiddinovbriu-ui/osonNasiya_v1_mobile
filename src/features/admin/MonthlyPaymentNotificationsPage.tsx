@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, type User } from "./api";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import LoadingMark from "./LoadingMark";
 import {
   getMonthlyPaymentNotifications,
@@ -70,7 +70,7 @@ export default function MonthlyPaymentNotificationsPage() {
           const access = await getStoredToken();
           if (!access) { router.replace("/"); return; }
           const headers = { Authorization: `Bearer ${access}` };
-          const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+          const session = await getAuthSession({ headers });
           if (!["org_admin", "sotuvchi", "yiguvchi"].includes(session.user.role)) { router.replace("/"); return; }
           if (active) { setToken(access); setRole(session.user.role); }
           const data = await getMonthlyPaymentNotifications(access, {

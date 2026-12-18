@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest, type User } from "./api";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import { type ContactEvent, type ContactListResponse, formatContactDay } from "./contacts";
 import { formatMoney } from "./customers";
 import { deleteStoredToken, getStoredToken } from "./session";
@@ -34,7 +34,7 @@ export default function ContactTasksPage() {
       try {
         const stored = await getStoredToken();
         if (!stored) { router.replace("/"); return; }
-        const session = await apiRequest<{ user: User }>("/auth/me", { headers: { Authorization: `Bearer ${stored}` } });
+        const session = await getAuthSession({ headers: { Authorization: `Bearer ${stored}` } });
         if (session.user.role === "product_creator") { router.replace("/"); return; }
         if (active) { setToken(stored); setRole(session.user.role); }
       } catch (cause) {

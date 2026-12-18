@@ -1,3 +1,4 @@
+import { getAuthSession, ApiError } from "./api";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useState } from "react";
@@ -10,7 +11,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import CatalogManagement from "./CatalogManagement";
 import FullScreenLoading, {
   type DeleteConfirmation,
@@ -79,7 +79,7 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
           router.replace("/");
           return;
         }
-        const result = await apiRequest<{ user: User }>("/auth/me", {
+        const result = await getAuthSession({
           headers: { Authorization: `Bearer ${stored}` },
         });
         if (

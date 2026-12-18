@@ -1,8 +1,8 @@
+import { getAuthSession, ApiError, apiRequest } from "./api";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, apiRequest, type User } from "./api";
 import { formatDate } from "./customers";
 import { type VoidRequest } from "./dailyPlans";
 import { deleteStoredToken, getStoredToken } from "./session";
@@ -32,7 +32,7 @@ export default function PaymentVoidRequestsPage() {
       const access = await getStoredToken();
       if (!access) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${access}` };
-      const session = await apiRequest<{ user: User }>("/auth/me", { headers });
+      const session = await getAuthSession({ headers });
       if (session.user.role !== "org_admin") { router.replace("/"); return; }
       const result = await apiRequest<{ requests: VoidRequest[] }>(`/payment-void-requests?status=${status}`, { headers });
       setToken(access); setRequests(result.requests);
