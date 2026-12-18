@@ -199,7 +199,7 @@ function CollectionCard({ title, value, tint, paidBreakdown, onOpenPaidCategory,
 }
 
 export default function DashboardStats({ user, refreshKey }: { user: User; refreshKey: number }) {
-  const admin = user.role === "super_admin" || user.role === "organization_admin";
+  const admin = user.role === "super_admin" || user.role === "org_admin";
   const [month, setMonth] = useState(() => tashkentToday().slice(0, 7));
   const [date, setDate] = useState(tashkentToday);
   const [createdBy, setCreatedBy] = useState("");

@@ -18,11 +18,13 @@ import {
 } from "react-native";
 import { API_URL, ApiError, apiRequest, type AuthResult, type User, type UserRole } from "./api";
 import CatalogMenu from "./CatalogMenu";
+import { createLoginCredentials } from "./authCredentials";
+import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import DashboardStats from "./DashboardStats";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl, PullRefreshFeedback } from "./PullRefresh";
 import { getMonthlyPaymentNotifications } from "./monthlyPaymentNotifications";
-import { canSwitchRememberedLogin, getRememberedLogin, rememberLogin, setCanSwitchRememberedLogin } from "./rememberedLogin";
+import { getRememberedLogin, rememberLogin, type LoginType } from "./rememberedLogin";
 import { deleteStoredToken, getStoredToken, logoutStoredSession, setStoredSession } from "./session";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
@@ -34,9 +36,15 @@ const roleAppearance: Record<UserRole, { label: string; icon: SymbolName; color:
     color: "#1769B6",
     background: "#E7F2FF",
   },
-  organization_admin: {
+  org_admin: {
     label: "Tashkilot admini",
     icon: { ios: "building.2.fill", android: "business", web: "business" },
+    color: "#1769B6",
+    background: "#E7F2FF",
+  },
+  employee: {
+    label: "Xodim",
+    icon: { ios: "person.fill", android: "person", web: "person" },
     color: "#1769B6",
     background: "#E7F2FF",
   },
@@ -87,12 +95,12 @@ function VisibilityIcon({ visible }: { visible: boolean }) {
 export default function App() {
   const insets = useSafeAreaInsets();
   const [login, setLogin] = useState("");
+  const [loginType, setLoginType] = useState<LoginType>("phone");
   const [loginFocused, setLoginFocused] = useState(false);
   const [editingLogin, setEditingLogin] = useState(true);
-  const [showLoginSwitch, setShowLoginSwitch] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
+  const [useSystemKeyboard, setUseSystemKeyboard] = useState(true);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -106,20 +114,18 @@ export default function App() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
+  const phoneDigits = loginType === "phone" ? phoneInputDigits(login) : "";
+  const phoneComplete = loginType === "phone" && phoneDigits.length === 9;
 
   async function restoreRememberedLogin() {
     try {
       const savedLogin = await getRememberedLogin();
-      setLogin(savedLogin ?? "");
+      setLogin(savedLogin?.identifier ?? "");
+      setLoginType(savedLogin?.type ?? "phone");
       setEditingLogin(!savedLogin);
-      const canSwitch = savedLogin
-        ? await canSwitchRememberedLogin().catch(() => false)
-        : false;
-      setShowLoginSwitch(canSwitch);
     } catch {
       setLogin("");
       setEditingLogin(true);
-      setShowLoginSwitch(false);
     }
   }
 
@@ -129,9 +135,9 @@ export default function App() {
       try {
         const savedLogin = await getRememberedLogin();
         if (active && savedLogin) {
-          setLogin(savedLogin);
+          setLogin(savedLogin.identifier);
+          setLoginType(savedLogin.type);
           setEditingLogin(false);
-          setShowLoginSwitch(await canSwitchRememberedLogin());
         }
       } catch {
         // A storage failure should still allow manual sign in.
@@ -144,12 +150,12 @@ export default function App() {
           });
           if (active) {
             setUser(result.user);
-            setLogin(result.user.login);
+            setLogin(result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber ?? "");
+            setLoginType(result.user.role === "super_admin" ? "super_admin" : "phone");
             setEditingLogin(false);
-            setShowLoginSwitch(false);
           }
-          void rememberLogin(result.user.login).catch(() => {});
-          void setCanSwitchRememberedLogin(false).catch(() => {});
+          const identity = result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber;
+          if (identity) void rememberLogin(identity, result.user.role === "super_admin" ? "super_admin" : "phone").catch(() => {});
         }
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -258,26 +264,22 @@ export default function App() {
 
   async function signIn() {
     if (loading) return;
-    const normalizedLogin = login.trim();
-    if (!normalizedLogin || !password) {
-      setError("Login va parolni kiriting.");
-      return;
-    }
     setError("");
     Keyboard.dismiss();
     setLoading(true);
     try {
+      const credentials = createLoginCredentials(loginType, login, password);
       const result = await apiRequest<AuthResult>("/auth/login", {
         method: "POST",
         credentials: Platform.OS === "web" ? "include" : "omit",
-        body: JSON.stringify({ login: normalizedLogin, password, clientType: Platform.OS === "web" ? "web" : "mobile" }),
+        body: JSON.stringify({ ...credentials, clientType: Platform.OS === "web" ? "web" : "mobile" }),
       });
       await setStoredSession(result);
-      setLogin(result.user.login);
-      const saved = await rememberLogin(result.user.login).then(() => true, () => false);
+      const identity = (result.user.role === "super_admin" ? result.user.login : result.user.phoneNumber) || credentials.phoneNumber || credentials.login!;
+      const accountType = result.user.role === "super_admin" ? "super_admin" : "phone";
+      setLogin(identity); setLoginType(accountType);
+      const saved = await rememberLogin(identity, accountType).then(() => true, () => false);
       setEditingLogin(!saved);
-      setShowLoginSwitch(false);
-      await setCanSwitchRememberedLogin(false).catch(() => {});
       setPassword("");
       setUser(result.user);
     } catch (err) {
@@ -289,10 +291,17 @@ export default function App() {
     }
   }
 
+  function switchLoginType(type: LoginType) {
+    if (loading || type === loginType) return;
+    Keyboard.dismiss();
+    setLoginType(type); setLogin(""); setPassword("");
+    setEditingLogin(true); setShowPassword(false); setUseSystemKeyboard(true); setError("");
+  }
+
   function pressDigit(digit: string) {
     if (loading) return;
     Keyboard.dismiss();
-    setPassword((current) => (current.length < 32 ? current + digit : current));
+    setPassword((current) => (current.length < 72 ? current + digit : current));
     setError("");
   }
 
@@ -313,10 +322,9 @@ export default function App() {
       setDueCallCount(null);
       setOutstandingMonthlyCount(null);
       setPassword("");
-      setLogin(user?.login ?? login);
+      setLogin((user?.role === "super_admin" ? user.login : user?.phoneNumber) || login);
+      setLoginType(user?.role === "super_admin" ? "super_admin" : "phone");
       setEditingLogin(false);
-      setShowLoginSwitch(true);
-      await setCanSwitchRememberedLogin(true).catch(() => {});
     }
   }
 
@@ -359,7 +367,7 @@ export default function App() {
     const profileImage = avatarUri(user.avatarUrl, user.updatedAt);
     const avatarKey = profileImage;
     const homeActions: HomeAction[] = [
-      ...(user.role === "organization_admin"
+      ...(user.role === "org_admin"
         ? [
             { title: "Mahsulotlar", href: "/catalog/home" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
             { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
@@ -372,27 +380,28 @@ export default function App() {
             { title: "Qarzlarni undirish", href: "/sales" as Href, icon: { ios: "creditcard", android: "payments", web: "payments" } as const },
           ]
         : []),
-      ...(user.role === "organization_admin" || user.role === "yiguvchi"
+      ...(user.role === "org_admin" || user.role === "yiguvchi"
         ? [{ title: "Ish ro‘yxati", href: "/collections" as Href, icon: { ios: "list.bullet.clipboard", android: "assignment", web: "assignment" } as const }]
         : []),
-      ...(user.role === "organization_admin" || user.role === "yiguvchi"
+      ...(user.role === "org_admin" || user.role === "yiguvchi"
         ? [{ title: "Kunlik rejalar", href: "/daily-plans" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
         : []),
-      ...(user.role === "organization_admin"
+      ...(user.role === "org_admin"
         ? [{ title: "Bekor qilish so‘rovlari", shortTitle: "So‘rovlar", href: "/payment-void-requests" as Href, icon: { ios: "checkmark.shield", android: "fact_check", web: "fact_check" } as const }]
         : []),
-      ...(user.role === "organization_admin"
+      ...(user.role === "org_admin"
         ? [{ title: "To‘lov tahrirlari", shortTitle: "Bildirishnomalar", href: "/payment-edit-notifications" as Href, icon: { ios: "bell", android: "notifications", web: "notifications" } as const }]
         : []),
       ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [{ title: "Oylik to‘lovlar", href: "/monthly-payments" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }]
         : []),
-      ...(user.role !== "product_creator" ? [{ title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const }] : []),
+      ...(user.role !== "product_creator" && user.role !== "super_admin" ? [{ title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const }] : []),
       ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [{ title: "Aloqalar", href: "/contacts" as Href, icon: { ios: "phone.arrow.up.right", android: "call", web: "call" } as const }]
         : []),
       ...(user.role === "super_admin"
         ? [{ title: "Tashkilotlar", href: "/organizations" as Href, icon: { ios: "building.2", android: "business", web: "business" } as const },
+            { title: "Mijozlar", href: "/customers" as Href, icon: { ios: "person.2", android: "group", web: "group" } as const },
             { title: "Katalog", href: "/catalog/overview" as Href, icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
             { title: "Xodimlar", href: "/staff" as Href, icon: { ios: "person.2", android: "groups", web: "groups" } as const },
             { title: "Hisobotlar", href: "/reports" as Href, icon: { ios: "chart.bar.fill", android: "bar_chart", web: "bar_chart" } as const }]
@@ -483,6 +492,21 @@ export default function App() {
                 <Text style={styles.homeRole}>{organizationInfo && organizationInfo.id === user.organizationId ? `${appearance.label} · ${organizationInfo.name}` : appearance.label}</Text>
               </View>
             </View>
+            {user.role === "org_admin" && <Pressable
+              style={({ pressed }) => [styles.staffShortcut, pressed && styles.staffShortcutPressed]}
+              onPress={() => router.push("/staff")}
+              accessibilityRole="button"
+              accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
+            >
+              <View style={styles.staffShortcutIcon}>
+                <SymbolView name={{ ios: "person.2.fill", android: "groups", web: "groups" }} tintColor="#FFFFFF" size={26} />
+              </View>
+              <View style={styles.staffShortcutText}>
+                <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
+                <Text style={styles.staffShortcutDescription}>Xodim qo‘shish va boshqarish</Text>
+              </View>
+              <SymbolView name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} tintColor="#FFFFFF" size={21} />
+            </Pressable>}
             {user.role === "product_creator" && <CatalogMenu />}
             {user.role !== "product_creator" && <DashboardStats user={user} refreshKey={dashboardRefreshKey} />}
           </ScrollView>
@@ -554,42 +578,49 @@ export default function App() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 16 }]}
             keyboardShouldPersistTaps="handled"
             refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={() => { if (!loading) void refreshSession(); }} />}
           >
             <PullRefreshFeedback active={refreshing} />
-            <Text style={styles.screenTitle}>Avtorizatsiya</Text>
+            <Text style={styles.screenTitle}>{loginType === "phone" ? "Hisobga kirish" : "Super admin kirishi"}</Text>
+            <Text style={styles.authDescription}>{loginType === "phone" ? "Boshliq va xodimlar telefon raqami bilan kiradi" : "Super admin login va parol bilan kiradi"}</Text>
             <View style={styles.loginField}>
               {editingLogin ? (
                 <>
-                  <Text style={styles.label}>Login</Text>
-                  <View style={[styles.loginInputCard, loginFocused && styles.loginInputCardFocused]}>
+                  <Text style={styles.label}>{loginType === "phone" ? "Telefon raqami" : "Super admin logini"}</Text>
+                  <View style={[styles.loginInputCard, loginFocused && styles.loginInputCardFocused, phoneComplete && styles.phoneInputComplete]}>
                     <View style={styles.loginInputIcon}>
-                      <SymbolView name={{ ios: "person.fill", android: "person", web: "person" }} size={20} tintColor="#1677D2" />
+                      <SymbolView name={loginType === "phone" ? { ios: "phone.fill", android: "call", web: "call" } : { ios: "person.fill", android: "person", web: "person" }} size={20} tintColor="#1677D2" />
                     </View>
+                    {loginType === "phone" && <Text style={styles.phonePrefix}>+998</Text>}
                     <TextInput
                       style={styles.loginInput}
-                      value={login}
+                      value={loginType === "phone" ? formatPhoneInput(login) : login}
                       onChangeText={(value) => {
-                        setLogin(value);
+                        setLogin(loginType === "phone" ? phoneInputDigits(value) : value);
                         setError("");
                       }}
                       onFocus={() => setLoginFocused(true)}
                       onBlur={() => setLoginFocused(false)}
-                      placeholder="Loginni kiriting"
+                      placeholder={loginType === "phone" ? "(90) 123-45-67" : "Super admin loginini kiriting"}
                       placeholderTextColor="#9AA6B5"
                       autoCapitalize="none"
                       autoCorrect={false}
-                      autoComplete="username"
-                      textContentType="username"
+                      keyboardType={loginType === "phone" ? "number-pad" : "default"}
+                      autoComplete={loginType === "phone" ? "tel" : "username"}
+                      textContentType={loginType === "phone" ? "telephoneNumber" : "username"}
                       returnKeyType="done"
                       onSubmitEditing={Keyboard.dismiss}
                       editable={!loading}
-                      accessibilityLabel="Login"
+                      accessibilityLabel={loginType === "phone" ? "Telefon raqami" : "Super admin logini"}
                       underlineColorAndroid="transparent"
                     />
                   </View>
+                  {loginType === "phone" && <View style={styles.phoneHintRow}>
+                    <Text style={[styles.phoneHint, phoneComplete && styles.phoneHintComplete]}>{phoneComplete ? "Telefon raqami kiritildi" : "9 ta raqam kiriting"}</Text>
+                    <Text style={[styles.phoneHint, phoneComplete && styles.phoneHintComplete]}>{phoneDigits.length}/9</Text>
+                  </View>}
                 </>
               ) : (
                 <View style={styles.savedLoginCard}>
@@ -598,11 +629,11 @@ export default function App() {
                       <SymbolView name={{ ios: "person.crop.circle.fill", android: "account_circle", web: "account_circle" }} size={28} tintColor="#1677D2" />
                     </View>
                     <View style={styles.savedLoginText}>
-                      <Text style={styles.savedLoginLabel}>Saqlangan akkaunt</Text>
-                      <Text style={styles.savedLoginName} numberOfLines={1}>{login}</Text>
+                      <Text style={styles.savedLoginLabel}>{loginType === "phone" ? "Saqlangan telefon raqami" : "Super admin logini"}</Text>
+                      <Text style={styles.savedLoginName} numberOfLines={1}>{loginType === "phone" ? `+998 ${formatPhoneInput(login)}` : login}</Text>
                     </View>
                   </View>
-                  {showLoginSwitch && (
+                  {(
                     <Pressable
                       onPress={() => {
                         setLogin("");
@@ -612,10 +643,10 @@ export default function App() {
                       }}
                       disabled={loading}
                       accessibilityRole="button"
-                      accessibilityLabel="Boshqa login bilan kirish"
+                      accessibilityLabel={loginType === "phone" ? "Boshqa telefon raqami bilan kirish" : "Boshqa login bilan kirish"}
                       style={({ pressed }) => [styles.changeLoginButton, pressed && styles.changeLoginButtonPressed, loading && styles.changeLoginButtonDisabled]}
                     >
-                      <Text style={styles.changeLoginText}>Boshqa akkauntga kirish</Text>
+                      <Text style={styles.changeLoginText}>{loginType === "phone" ? "Boshqa raqam bilan kirish" : "Boshqa login bilan kirish"}</Text>
                       <SymbolView name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={18} tintColor="#1677D2" />
                     </Pressable>
                   )}
@@ -624,15 +655,23 @@ export default function App() {
             </View>
             <View style={[styles.pinSection, !editingLogin && styles.savedLoginPinSection]}>
               <View style={styles.pinTitleRow}>
-                <Text style={styles.pinTitle}>OsonNasiya PINni kiriting</Text>
-                <View style={styles.pinLogoBadge}>
+                <Text style={styles.pinTitle}>Parolni kiriting</Text>
+                <Pressable
+                  style={styles.pinLogoBadge}
+                  disabled={loading || loginType === "super_admin"}
+                  onLongPress={() => switchLoginType("super_admin")}
+                  delayLongPress={3000}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="OsonNasiya logosi"
+                >
                   <Image
                     source={require("../../../assets/images/brand-mark.png")}
                     style={styles.pinLogo}
                     contentFit="contain"
                     accessibilityLabel="OsonNasiya logosi"
                   />
-                </View>
+                </Pressable>
               </View>
               <Text style={styles.pinSubtitle}>
                 Hisobingizga kirish uchun parolni kiriting
@@ -649,7 +688,9 @@ export default function App() {
                   placeholderTextColor="#9AA6B5"
                   secureTextEntry={!showPassword}
                   textContentType="password"
-                  maxLength={32}
+                  autoComplete="current-password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void signIn()}
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
@@ -659,7 +700,7 @@ export default function App() {
                 <View style={styles.pinEntryRow}>
                   <View
                     style={styles.pinDots}
-                    accessibilityLabel={`${password.length} ta raqam kiritildi`}
+                    accessibilityLabel={`${password.length} ta belgi kiritildi`}
                   >
                     {Array.from(
                       { length: Math.max(5, password.length) },
@@ -766,7 +807,7 @@ export default function App() {
                 disabled={loading}
                 accessibilityRole="button"
               >
-                <Text style={styles.buttonText}>Kirish</Text>
+                <Text style={styles.buttonText}>{loading ? "Kirilmoqda..." : "Kirish"}</Text>
               </Pressable>
               <Text style={styles.help}>
                 Parolni unutdingizmi? Tizim administratoriga murojaat qiling.
@@ -785,6 +826,14 @@ export default function App() {
                     : "Oddiy klaviatura bilan kiritish"}
                 </Text>
               </Pressable>
+              {loginType === "super_admin" && <Pressable
+                disabled={loading}
+                onPress={() => switchLoginType("phone")}
+                accessibilityRole="button"
+                style={styles.accountTypeSwitch}
+              >
+                <Text style={styles.changeLoginText}>Telefon raqami bilan kirish</Text>
+              </Pressable>}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -836,11 +885,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
   },
+  authDescription: { color: "#627184", fontSize: 13, textAlign: "center", lineHeight: 20, marginTop: 8 },
+  accountTypeSwitch: { minHeight: 48, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: "#E1E9F2", marginTop: 12 },
   loginField: {
     width: "90%",
     maxWidth: 300,
     alignSelf: "center",
-    marginTop: 48,
+    marginTop: 32,
   },
   savedLoginCard: {
     backgroundColor: "#FFFFFF",
@@ -865,7 +916,7 @@ const styles = StyleSheet.create({
   changeLoginButtonPressed: { opacity: 0.65 },
   changeLoginButtonDisabled: { opacity: 0.45 },
   changeLoginText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
-  pinSection: { alignItems: "center", marginTop: 60 },
+  pinSection: { alignItems: "center", marginTop: 32 },
   savedLoginPinSection: { marginTop: 44 },
   pinTitleRow: {
     flexDirection: "row",
@@ -994,6 +1045,11 @@ const styles = StyleSheet.create({
     borderColor: "#1677D2",
     backgroundColor: "#FDFEFF",
   },
+  phoneInputComplete: { borderColor: "#188064", backgroundColor: "#FBFEFC" },
+  phonePrefix: { color: "#33465C", fontSize: 16, fontWeight: "600" },
+  phoneHintRow: { flexDirection: "row", justifyContent: "space-between", gap: 8, marginTop: 8, paddingHorizontal: 2 },
+  phoneHint: { color: "#8793A3", fontSize: 12 },
+  phoneHintComplete: { color: "#188064" },
   loginInputIcon: {
     width: 36,
     height: 36,
@@ -1180,6 +1236,12 @@ const styles = StyleSheet.create({
   homeIntroText: { flex: 1 },
   homeGreeting: { color: "#172536", fontSize: 21, fontWeight: "800" },
   homeRole: { color: "#627184", fontSize: 14, marginTop: 6 },
+  staffShortcut: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, minHeight: 88, borderRadius: 18, backgroundColor: "#1677D2", marginBottom: 24 },
+  staffShortcutPressed: { backgroundColor: "#1265B5" },
+  staffShortcutIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  staffShortcutText: { flex: 1 },
+  staffShortcutTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
+  staffShortcutDescription: { color: "#E1EFFF", fontSize: 13, lineHeight: 19, marginTop: 4 },
   homeDock: { backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: "#E5EAF1", shadowColor: "#172536", shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.07, shadowRadius: 10, elevation: 8 },
   homeDockHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 9 },
   homeDockTitle: { color: "#172536", fontSize: 12, fontWeight: "800" },

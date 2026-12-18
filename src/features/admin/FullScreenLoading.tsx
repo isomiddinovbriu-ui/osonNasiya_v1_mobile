@@ -2,6 +2,7 @@ import { BlurTargetView, BlurView } from "expo-blur";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import LoadingMark from "./LoadingMark";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type DeleteConfirmation = { message: string; subject?: string; detail?: string; disabled?: boolean; onConfirm: () => void };
 
@@ -51,14 +52,18 @@ export default function FullScreenLoading({ active, message, children, confirmat
 
 function SuccessToast({ toast, onDismiss }: { toast: SuccessToastData; onDismiss?: (id: number) => void }) {
   const [progress] = useState(() => new Animated.Value(0));
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    Animated.timing(progress, { toValue: 1, duration: 300, useNativeDriver: true }).start();
-    const timer = setTimeout(() => {
-      Animated.timing(progress, { toValue: 0, duration: 240, useNativeDriver: true }).start(({ finished }) => {
-        if (finished) onDismiss?.(toast.id);
-      });
-    }, 2700);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    Animated.timing(progress, { toValue: 1, duration: 300, useNativeDriver: true }).start(({ finished }) => {
+      if (!finished) return;
+      timer = setTimeout(() => {
+        Animated.timing(progress, { toValue: 0, duration: 240, useNativeDriver: true }).start(({ finished: exited }) => {
+          if (exited) onDismiss?.(toast.id);
+        });
+      }, 3000);
+    });
     return () => {
       clearTimeout(timer);
       progress.stopAnimation();
@@ -67,7 +72,7 @@ function SuccessToast({ toast, onDismiss }: { toast: SuccessToastData; onDismiss
 
   return <Animated.View
     pointerEvents="none"
-    style={[styles.successToast, { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-70, 0] }) }] }]}
+    style={[styles.successToast, { top: insets.top + 10, opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-(insets.top + 160), 0] }) }] }]}
   >
     <View style={styles.successIcon}><Text style={styles.successCheck}>✓</Text></View>
     <Text style={styles.successText} accessibilityRole="alert">{toast.message}</Text>
@@ -80,7 +85,7 @@ const styles = StyleSheet.create({
   successToast: { position: "absolute", top: 18, alignSelf: "center", maxWidth: "90%", flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, backgroundColor: "#FFFFFF", shadowColor: "#263A52", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 12, zIndex: 20 },
   successIcon: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "#39BF20" },
   successCheck: { color: "#FFFFFF", fontSize: 13, fontWeight: "800", lineHeight: 18 },
-  successText: { color: "#172536", fontSize: 14, fontWeight: "600" },
+  successText: { color: "#172536", fontSize: 14, fontWeight: "600", flexShrink: 1 },
   confirmScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(23, 37, 54, 0.18)" },
   confirmCard: { width: "84%", maxWidth: 340, padding: 24, borderRadius: 22, backgroundColor: "#FFFFFF", alignItems: "center", shadowColor: "#263A52", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 10 },
   confirmTitle: { color: "#172536", fontSize: 20, fontWeight: "800", textAlign: "center" },

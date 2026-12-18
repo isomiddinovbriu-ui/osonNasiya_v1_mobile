@@ -5,7 +5,8 @@ import { ApiError, apiRequest, type User } from "./api";
 const visibleLimit = 3;
 const roleNames: Record<User["role"], string> = {
   super_admin: "Super admin",
-  organization_admin: "Tashkilot admini",
+  employee: "Xodim",
+  org_admin: "Tashkilot admini",
   sotuvchi: "Sotuvchi",
   yiguvchi: "Yig'uvchi",
   product_creator: "Mahsulot yaratuvchi",
@@ -13,7 +14,7 @@ const roleNames: Record<User["role"], string> = {
 
 function staffName(user: User) {
   const name = user.name.trim();
-  const login = user.login.trim();
+  const login = (user.phoneNumber || user.login || "").trim();
   return name && name.toLocaleLowerCase() !== login.toLocaleLowerCase()
     ? `${name} · ${login}`
     : name || login;

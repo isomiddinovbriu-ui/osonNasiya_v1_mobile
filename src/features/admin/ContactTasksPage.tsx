@@ -83,7 +83,7 @@ export default function ContactTasksPage() {
         </Pressable>
       )}
     </View>}
-    {role === "organization_admin" && token && <View style={styles.filter}>
+    {role === "org_admin" && token && <View style={styles.filter}>
       <StaffFilterPicker token={token} value={assignedTo} onChange={(value) => { setAssignedTo(value); setPage(1); }}
         onSessionExpired={expire} label="Mas’ul xodim" allowedRoles={["sotuvchi", "yiguvchi"]} />
     </View>}

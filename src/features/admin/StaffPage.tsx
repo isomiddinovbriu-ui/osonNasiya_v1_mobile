@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, apiRequest, type User } from "./api";
 import FullScreenLoading, { type DeleteConfirmation } from "./FullScreenLoading";
@@ -20,6 +20,14 @@ export default function StaffPage() {
   const [refreshRequest, setRefreshRequest] = useState(0);
   const [createRequest, setCreateRequest] = useState(0);
   const [sessionRequest, setSessionRequest] = useState(0);
+  const [successToast, setSuccessToast] = useState<{ id: number; message: string } | null>(null);
+  const successSequence = useRef(0);
+  const showSuccess = useCallback((message: string) => {
+    setSuccessToast({ id: ++successSequence.current, message });
+  }, []);
+  const dismissSuccess = useCallback((id: number) => {
+    setSuccessToast(current => current?.id === id ? null : current);
+  }, []);
   const onRefreshComplete = useCallback(() => setRefreshing(false), []);
 
   useEffect(() => {
@@ -31,7 +39,7 @@ export default function StaffPage() {
         const result = await apiRequest<{ user: User }>("/auth/me", {
           headers: { Authorization: `Bearer ${stored}` },
         });
-        if (result.user.role !== "organization_admin" && result.user.role !== "super_admin") { router.replace("/"); return; }
+        if (result.user.role !== "org_admin" && result.user.role !== "super_admin") { router.replace("/"); return; }
         const staff = result.user.role === "super_admin"
           ? await apiRequest<{ users: User[] }>("/users", { headers: { Authorization: `Bearer ${stored}` } })
           : null;
@@ -56,13 +64,13 @@ export default function StaffPage() {
     router.replace("/");
   }, []);
 
-  return <FullScreenLoading active={mutationBusy} message="Xodim amali bajarilmoqda..." confirmation={deleteConfirmation && { ...deleteConfirmation, onConfirm: () => { setDeleteConfirmation(null); deleteConfirmation.onConfirm(); } }} onCancelConfirmation={() => setDeleteConfirmation(null)}>
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<PullRefreshControl refreshing={refreshing || checking} onRefresh={() => { if (mutationBusy || refreshing || checking) return; setError(""); if (token && viewerRole === "organization_admin") { setRefreshing(true); setRefreshRequest((value) => value + 1); } else { setChecking(true); setSessionRequest((value) => value + 1); } }} />}>
+  return <FullScreenLoading active={mutationBusy} message="Xodim amali bajarilmoqda..." successToast={successToast} onSuccessDismiss={dismissSuccess} confirmation={deleteConfirmation && { ...deleteConfirmation, onConfirm: () => { setDeleteConfirmation(null); deleteConfirmation.onConfirm(); } }} onCancelConfirmation={() => setDeleteConfirmation(null)}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<PullRefreshControl refreshing={refreshing || checking} onRefresh={() => { if (mutationBusy || refreshing || checking) return; setError(""); if (token && viewerRole === "org_admin") { setRefreshing(true); setRefreshRequest((value) => value + 1); } else { setChecking(true); setSessionRequest((value) => value + 1); } }} />}>
     <View style={styles.headerActions}>
       <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button">
         <Text style={styles.backText}>‹  Orqaga</Text>
       </Pressable>
-      {!!token && viewerRole === "organization_admin" && !checking && !error && <Pressable
+      {!!token && viewerRole === "org_admin" && !checking && !error && <Pressable
         style={[styles.addButton, mutationBusy && styles.disabledButton]}
         onPress={() => setCreateRequest((value) => value + 1)}
         disabled={mutationBusy}
@@ -82,7 +90,7 @@ export default function StaffPage() {
           <Text style={styles.staffName}>{item.name || item.login}</Text>
           <Text style={styles.staffMeta}>{item.login} · {item.role === "yiguvchi" ? "Yig‘uvchi" : item.role === "sotuvchi" ? "Sotuvchi" : "Mahsulot menejeri"}</Text>
         </View>)}</View> : token ?
-        <StaffManagement token={token} onSessionExpired={handleSessionExpired} onBusyChange={setMutationBusy} onRequestDelete={setDeleteConfirmation} refreshRequest={refreshRequest} onRefreshComplete={onRefreshComplete} createRequest={createRequest} /> : null}
+        <StaffManagement token={token} onSessionExpired={handleSessionExpired} onBusyChange={setMutationBusy} onSuccess={showSuccess} onRequestDelete={setDeleteConfirmation} refreshRequest={refreshRequest} onRefreshComplete={onRefreshComplete} createRequest={createRequest} /> : null}
     </ScrollView>
   </FullScreenLoading>;
 }

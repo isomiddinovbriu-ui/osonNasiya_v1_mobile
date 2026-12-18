@@ -57,7 +57,7 @@ export default function DailyPlansPage() {
         apiRequest<{ regions: Region[] }>("/regions", { headers }),
         getDailyPlans(access),
       ]);
-      if (session.user.role !== "yiguvchi" && session.user.role !== "organization_admin") { router.replace("/"); return; }
+      if (session.user.role !== "yiguvchi" && session.user.role !== "org_admin") { router.replace("/"); return; }
       setToken(access); setUser(session.user); setRegions(regionResult.regions); setPlans(list.plans);
       if (id && isObjectId(id)) {
         const detail = await apiRequest<{ plan: DailyPlan }>(`/daily-plans/${id}`, { headers });

@@ -1,7 +1,7 @@
 import { getStoredToken, refreshStoredSession } from "./session";
 
-export type UserRole = "super_admin" | "organization_admin" | "yiguvchi" | "sotuvchi" | "product_creator";
-export type User = { id: string; login: string; role: UserRole; organizationId?: string | null; name: string; description: string; avatarUrl: string | null; createdAt: string | null; updatedAt: string | null };
+export type UserRole = "super_admin" | "org_admin" | "employee" | "yiguvchi" | "sotuvchi" | "product_creator";
+export type User = { id: string; login: string; phoneNumber?: string; role: UserRole; organizationId?: string | null; name: string; description: string; avatarUrl: string | null; createdAt: string | null; updatedAt: string | null };
 export type AuthResult = {
   token: string;
   accessToken: string;

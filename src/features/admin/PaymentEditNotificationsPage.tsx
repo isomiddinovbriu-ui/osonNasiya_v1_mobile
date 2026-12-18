@@ -43,7 +43,7 @@ export default function PaymentEditNotificationsPage() {
       if (!access) { router.replace("/"); return; }
       const headers = { Authorization: `Bearer ${access}` };
       const session = await apiRequest<{ user: User }>("/auth/me", { headers });
-      if (session.user.role !== "organization_admin") { router.replace("/"); return; }
+      if (session.user.role !== "org_admin") { router.replace("/"); return; }
       const data = await getPaymentEditNotifications(access, page, filter === "all" ? undefined : filter === "read");
       const lastPage = Math.max(1, Math.ceil(data.total / data.limit));
       if (page > lastPage) { setPage(lastPage); return; }

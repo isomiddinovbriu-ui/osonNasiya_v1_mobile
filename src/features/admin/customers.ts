@@ -44,7 +44,7 @@ export type Customer = {
   description?: string;
   payments: CustomerPayment[];
   createdBy: string;
-  createdByRole: "super_admin" | "organization_admin" | "sotuvchi" | "yiguvchi";
+  createdByRole: "super_admin" | "org_admin" | "sotuvchi" | "yiguvchi";
   createdAt: string;
 };
 

@@ -63,7 +63,7 @@ type PaymentAttempt = { path: string; key: string; body: string };
 const unavailable = "Ma’lumot topilmadi";
 const roleNames = {
   super_admin: "Super admin",
-  organization_admin: "Tashkilot admini",
+  org_admin: "Tashkilot admini",
   sotuvchi: "Sotuvchi",
   yiguvchi: "Yig'uvchi",
 };
@@ -377,7 +377,7 @@ export default function CustomerDetailPage({
         apiRequest<{ user: User }>("/auth/me", { headers }),
       ]);
       if (version !== loadVersion.current) return;
-      setIsSuperAdmin(session.user.role === "organization_admin");
+      setIsSuperAdmin(session.user.role === "org_admin");
       setRole(session.user.role);
       setCurrentUserId(session.user.id);
       setCustomer(result.customer);

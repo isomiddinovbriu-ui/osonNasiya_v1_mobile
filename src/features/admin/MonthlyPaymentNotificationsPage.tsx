@@ -71,10 +71,10 @@ export default function MonthlyPaymentNotificationsPage() {
           if (!access) { router.replace("/"); return; }
           const headers = { Authorization: `Bearer ${access}` };
           const session = await apiRequest<{ user: User }>("/auth/me", { headers });
-          if (!["organization_admin", "sotuvchi", "yiguvchi"].includes(session.user.role)) { router.replace("/"); return; }
+          if (!["org_admin", "sotuvchi", "yiguvchi"].includes(session.user.role)) { router.replace("/"); return; }
           if (active) { setToken(access); setRole(session.user.role); }
           const data = await getMonthlyPaymentNotifications(access, {
-            month, status, assignedTo: session.user.role === "organization_admin" ? assignedTo : undefined,
+            month, status, assignedTo: session.user.role === "org_admin" ? assignedTo : undefined,
             page, limit: 20, q: query,
           });
           if (!active) return;
@@ -126,7 +126,7 @@ export default function MonthlyPaymentNotificationsPage() {
       maxLength={100}
     />
     <View style={styles.row}>{statuses.map((option) => <Pressable key={option.value} style={[styles.filter, status === option.value && styles.selected]} onPress={() => { setStatus(option.value); setPage(1); }} accessibilityRole="radio" accessibilityState={{ selected: status === option.value }}><Text style={[styles.filterText, status === option.value && styles.selectedText]}>{option.label}</Text></Pressable>)}</View>
-    {role === "organization_admin" && token && <StaffFilterPicker token={token} value={assignedTo} onChange={(value) => { setAssignedTo(value); setPage(1); }} onSessionExpired={expireSession} label="Mas’ul xodim" />}
+    {role === "org_admin" && token && <StaffFilterPicker token={token} value={assignedTo} onChange={(value) => { setAssignedTo(value); setPage(1); }} onSessionExpired={expireSession} label="Mas’ul xodim" />}
 
     {!!error && <View style={styles.card}><Text style={styles.error} accessibilityRole="alert">{error}</Text><Pressable onPress={() => setRefreshKey((current) => current + 1)} accessibilityRole="button"><Text style={styles.link}>Qayta yuklash</Text></Pressable></View>}
     {loading && <View style={styles.loading}><LoadingMark size={60} /><Text style={styles.muted}>Yuklanmoqda...</Text></View>}

@@ -19,10 +19,13 @@ import {
 import { API_URL, ApiError, apiRequest, type User } from "./api";
 import type { DeleteConfirmation } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
+import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
+import { createStaffPayload } from "./staffForm";
 
-type StaffRole = Exclude<User["role"], "super_admin" | "organization_admin">;
+type StaffRole = Exclude<User["role"], "super_admin" | "org_admin">;
 
 const roleNames: Record<StaffRole, string> = {
+  employee: "Xodim",
   yiguvchi: "Yig'uvchi",
   sotuvchi: "Sotuvchi",
   product_creator: "Mahsulot qo'shuvchi",
@@ -69,71 +72,12 @@ function formatTashkentDate(value: string) {
   return `${date.getUTCDate()}-${monthNames[date.getUTCMonth()]}, ${date.getUTCFullYear()}-yil, ${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}:${twoDigits(date.getUTCSeconds())}`;
 }
 
-const cyrillicToLatin: Record<string, string> = {
-  а: "a",
-  б: "b",
-  в: "v",
-  г: "g",
-  д: "d",
-  е: "e",
-  ё: "yo",
-  ж: "j",
-  з: "z",
-  и: "i",
-  й: "y",
-  к: "k",
-  л: "l",
-  м: "m",
-  н: "n",
-  о: "o",
-  п: "p",
-  р: "r",
-  с: "s",
-  т: "t",
-  у: "u",
-  ф: "f",
-  х: "x",
-  ц: "s",
-  ч: "ch",
-  ш: "sh",
-  щ: "sh",
-  ъ: "",
-  ы: "i",
-  ь: "",
-  э: "e",
-  ю: "yu",
-  я: "ya",
-  ғ: "g",
-  қ: "q",
-  ў: "o",
-  ҳ: "h",
-};
-
-function loginBase(name: string) {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[а-яёғқўҳ]/g, (letter) => cyrillicToLatin[letter] ?? "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, ".")
-    .replace(/^\.+|\.+$/g, "")
-    .slice(0, 70);
-}
-
-function randomSuffix(previous: string) {
-  const hasPrevious = /^\d{5}$/.test(previous);
-  let number =
-    Math.floor(Math.random() * (hasPrevious ? 89999 : 90000)) + 10000;
-  if (hasPrevious && number >= Number(previous)) number += 1;
-  return String(number);
-}
-
 type Props = {
   token: string;
   onSessionExpired: () => Promise<void>;
   onBusyChange: (busy: boolean) => void;
   onRequestDelete: (confirmation: DeleteConfirmation) => void;
+  onSuccess: (message: string) => void;
   refreshRequest?: number;
   onRefreshComplete?: () => void;
   createRequest?: number;
@@ -144,6 +88,7 @@ export default function StaffManagement({
   onSessionExpired,
   onBusyChange,
   onRequestDelete,
+  onSuccess,
   refreshRequest = 0,
   onRefreshComplete,
   createRequest = 0,
@@ -165,24 +110,14 @@ export default function StaffManagement({
   const [avatarError, setAvatarError] = useState("");
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [confirmAvatarDelete, setConfirmAvatarDelete] = useState(false);
-  const [login, setLogin] = useState("");
-  const [loginManuallyEdited, setLoginManuallyEdited] = useState(false);
-  const loginSuffix = useRef("");
+  const [phone, setPhone] = useState("");
+  const saveInFlight = useRef(false);
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<StaffRole>("yiguvchi");
   const [editingUser, setEditingUser] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  useEffect(() => {
-    if (!success) return;
-    const timer = setTimeout(() => setSuccess(""), 2000);
-    return () => clearTimeout(timer);
-  }, [success]);
 
   const loadUsers = useCallback(
     async (query: string) => {
@@ -236,43 +171,13 @@ export default function StaffManagement({
       });
   }, [createRequest]);
 
-  function suggestLogin(nextName: string) {
-    const base = loginBase(nextName);
-    if (!base) {
-      setLogin("");
-      return;
-    }
-    const previousSuffix = loginSuffix.current;
-    let nextSuffix = randomSuffix(previousSuffix);
-    let candidate = `${base}.${nextSuffix}`;
-    for (
-      let attempt = 0;
-      attempt < 20 &&
-      users.some((user) => user.login.toLowerCase() === candidate);
-      attempt++
-    ) {
-      nextSuffix = randomSuffix(previousSuffix);
-      candidate = `${base}.${nextSuffix}`;
-    }
-    loginSuffix.current = nextSuffix;
-    setLogin(candidate);
-  }
-
   async function saveUser() {
-    const normalizedLogin = login.trim().toLowerCase();
+    if (saveInFlight.current) return;
     setFormError("");
-    setSuccess("");
-    if (
-      !normalizedLogin ||
-      normalizedLogin.length > 100 ||
-      !name.trim() ||
-      name.trim().length > 100 ||
-      ((!editingUser || password.length > 0) && !/^\d{5}$/.test(password)) ||
-      description.length > 1000
-    ) {
-      setFormError("Login, ism va 5 xonali raqamli parol kiriting.");
-      return;
-    }
+    let payload: ReturnType<typeof createStaffPayload>;
+    try { payload = createStaffPayload(name, phone, password, !!editingUser); }
+    catch (error) { setFormError(error instanceof Error ? error.message : "Ma’lumotlarni tekshiring."); return; }
+    saveInFlight.current = true;
     Keyboard.dismiss();
     setFormOpen(false);
     setCreating(true);
@@ -283,27 +188,18 @@ export default function StaffManagement({
         {
           method: editingUser ? "PATCH" : "POST",
           headers: { Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            login: normalizedLogin,
-            ...(password ? { password } : {}),
-            role,
-            name: name.trim(),
-            description: description.trim(),
-          }),
+          body: JSON.stringify(payload),
         },
       );
       void loadUsers(searchRef.current);
-      setLogin("");
-      setLoginManuallyEdited(false);
-      loginSuffix.current = "";
+      setPhone("");
       setName("");
-      setDescription("");
       setPassword("");
       setShowPassword(false);
       setEditingUser(null);
       setFormOpen(false);
-      setSuccess(
-        `${result.user.login} ${editingUser ? "yangilandi" : "yaratildi"}.`,
+      onSuccess(
+        `${result.user.name || payload.name} ${editingUser ? "yangilandi" : "xodim sifatida qo‘shildi"}.`,
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -312,39 +208,32 @@ export default function StaffManagement({
       }
       setFormOpen(true);
       setFormError(
-        error instanceof Error ? error.message : "Xodim yaratib bo'lmadi.",
+        error instanceof ApiError && error.status === 409 ? "Bu telefon raqami band. Boshqa raqam kiriting." : error instanceof Error ? error.message : "Xodimni saqlab bo‘lmadi.",
       );
     } finally {
+      saveInFlight.current = false;
       setCreating(false);
       onBusyChange(false);
     }
   }
 
   function editUser(item: User) {
-    if (item.role === "super_admin" || item.role === "organization_admin") return;
+    if (item.role === "super_admin" || item.role === "org_admin") return;
     setEditingUser(item.id);
-    setLogin(item.login);
-    setLoginManuallyEdited(true);
-    loginSuffix.current = "";
+    setPhone(item.phoneNumber ?? "");
     setName(item.name);
-    setDescription(item.description);
-    setRole(item.role as StaffRole);
     setPassword("");
+    setShowPassword(false);
     setFormError("");
-    setSuccess("");
     setFormOpen(true);
   }
 
   function cancelEdit() {
     setEditingUser(null);
-    setLogin("");
-    setLoginManuallyEdited(false);
-    loginSuffix.current = "";
+    setPhone("");
     setName("");
-    setDescription("");
     setPassword("");
     setShowPassword(false);
-    setRole("yiguvchi");
     setFormError("");
   }
 
@@ -509,7 +398,7 @@ export default function StaffManagement({
       message: "Xodimni o‘chirishni tasdiqlaysizmi?",
       subject: user.name,
       detail:
-        "Xodim tizimga kira olmaydi. Uning loginini qayta ishlatib bo‘lmaydi.",
+        "Xodim tizimga kira olmaydi.",
       onConfirm: () => {
         void deleteUser(user);
       },
@@ -526,7 +415,7 @@ export default function StaffManagement({
       });
       setUsers((current) => current.filter((item) => item.id !== user.id));
       void loadUsers(searchRef.current);
-      setSuccess(`${user.name} ro‘yxatdan chiqarildi.`);
+      onSuccess(`${user.name} o‘chirildi.`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {
         await onSessionExpired();
@@ -571,11 +460,11 @@ export default function StaffManagement({
               setLoadingUsers(true);
               setSearch(value);
             }}
-            placeholder="Ism yoki login bo‘yicha qidirish"
+            placeholder="Ism yoki telefon bo‘yicha qidirish"
             placeholderTextColor="#8A98A8"
             maxLength={100}
             autoCorrect={false}
-            accessibilityLabel="Xodim ismi yoki loginini qidirish"
+            accessibilityLabel="Xodim ismi yoki telefonini qidirish"
           />
           {!!search && (
             <Pressable
@@ -594,11 +483,6 @@ export default function StaffManagement({
           )}
         </View>
       </View>
-      {!!success && (
-        <Text style={styles.success} accessibilityRole="alert">
-          {success}
-        </Text>
-      )}
       {loadingUsers && (
         <View style={styles.loader}>
           <LoadingMark size={54} />
@@ -635,12 +519,12 @@ export default function StaffManagement({
               )}
               <View style={styles.userInfo}>
                 <Text style={styles.itemType}>
-                  {item.role === "super_admin" ? "SUPER ADMIN" : item.role === "organization_admin" ? "TASHKILOT ADMINI" : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
+                  {item.role === "super_admin" ? "SUPER ADMIN" : item.role === "org_admin" ? "TASHKILOT ADMINI" : roleNames[item.role].toLocaleUpperCase("uz-UZ")}
                 </Text>
                 <Text style={styles.userLogin} numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text style={styles.userDetail}>@{item.login}</Text>
+                <Text style={styles.userDetail}>{item.phoneNumber ? `+998 ${formatPhoneInput(item.phoneNumber)}` : item.login || "Telefon kiritilmagan"}</Text>
               </View>
             </View>
             {!!item.description?.trim() && (
@@ -649,7 +533,7 @@ export default function StaffManagement({
               </Text>
             )}
             <View style={styles.userActions}>
-              {item.role !== "super_admin" && item.role !== "organization_admin" && (
+              {item.role !== "super_admin" && item.role !== "org_admin" && (
                 <Pressable
                   onPress={() => confirmDeleteUser(item)}
                   style={[styles.iconAction, styles.deleteAction]}
@@ -680,7 +564,7 @@ export default function StaffManagement({
                 />
                 <Text style={styles.manageButtonText}>Ma’lumotlar</Text>
               </Pressable>
-              {item.role !== "super_admin" && item.role !== "organization_admin" && (
+              {item.role !== "super_admin" && item.role !== "org_admin" && (
                 <Pressable
                   onPress={() => editUser(item)}
                   style={[styles.iconAction, styles.editAction]}
@@ -786,7 +670,7 @@ export default function StaffManagement({
                       </View>
                     )}
                     <Text style={styles.detailName}>{userDetail.name}</Text>
-                    <Text style={styles.detailLogin}>@{userDetail.login}</Text>
+                    <Text style={styles.detailLogin}>{userDetail.phoneNumber ? `+998 ${formatPhoneInput(userDetail.phoneNumber)}` : userDetail.login || "Telefon kiritilmagan"}</Text>
                   </View>
                   <View style={styles.detailCard}>
                     <Text style={styles.detailSectionTitle}>Avatar</Text>
@@ -835,7 +719,7 @@ export default function StaffManagement({
                     <Text style={styles.detailSectionTitle}>Xodim haqida</Text>
                     <Text style={styles.detailLabel}>Rol</Text>
                     <Text style={styles.detailValue}>
-                      {userDetail.role === "super_admin" ? "Super admin" : userDetail.role === "organization_admin" ? "Tashkilot admini" : roleNames[userDetail.role]}
+                      {userDetail.role === "super_admin" ? "Super admin" : userDetail.role === "org_admin" ? "Tashkilot admini" : roleNames[userDetail.role]}
                     </Text>
                     <View style={styles.detailDivider} />
                     <Text style={styles.detailLabel}>Izoh</Text>
@@ -957,57 +841,41 @@ export default function StaffManagement({
                 {editingUser ? "Xodimni tahrirlash" : "Yangi xodim"}
               </Text>
               <Text style={styles.subtitle}>
-                Yig‘uvchi, sotuvchi yoki mahsulot yaratuvchi uchun hisob
-                yarating.
+                {editingUser ? "Xodimning ismi, telefoni yoki parolini yangilang." : "Xodim telefon raqami va siz bergan parol bilan kiradi."}
               </Text>
 
-              <Text style={styles.label}>Ism</Text>
+              <Text style={styles.label}>Ism-familiya</Text>
               <TextInput
                 style={styles.input}
                 value={name}
                 onChangeText={(value) => {
                   setName(value);
-                  if (!editingUser && !loginManuallyEdited) suggestLogin(value);
                   setFormError("");
                 }}
-                placeholder="Xodim ismi"
+                placeholder="Masalan, Ali Valiyev"
+                autoCapitalize="words"
+                accessibilityLabel="Xodimning ism-familiyasi"
                 maxLength={100}
                 editable={!creating}
               />
-              <View style={styles.loginLabelRow}>
-                <Text style={styles.label}>Login</Text>
-                {!editingUser && !!name.trim() && (
-                  <Pressable
-                    onPress={() => {
-                      suggestLogin(name);
-                      setLoginManuallyEdited(false);
-                      setFormError("");
-                    }}
-                    disabled={creating}
-                    accessibilityRole="button"
-                    accessibilityLabel="Yangi login yaratish"
-                  >
-                    <Text style={styles.regenerateText}>Qayta yaratish</Text>
-                  </Pressable>
-                )}
+              <Text style={styles.label}>Telefon raqami</Text>
+              <View style={[styles.phoneBox, phoneInputDigits(phone).length === 9 && styles.phoneComplete]}>
+                <Text style={styles.phonePrefix}>+998</Text>
+                <TextInput
+                  style={styles.phoneInput}
+                  value={formatPhoneInput(phone)}
+                  onChangeText={(value) => { setPhone(phoneInputDigits(value)); setFormError(""); }}
+                  placeholder="(90) 123-45-67"
+                  placeholderTextColor="#9AA6B5"
+                  keyboardType="number-pad"
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
+                  editable={!creating}
+                  accessibilityLabel="Xodimning telefon raqami"
+                />
               </View>
-              <TextInput
-                style={styles.input}
-                value={login}
-                onChangeText={(value) => {
-                  setLogin(value);
-                  setLoginManuallyEdited(true);
-                  setFormError("");
-                  setSuccess("");
-                }}
-                placeholder="Ism kiritilganda yaratiladi"
-                placeholderTextColor="#9AA6B5"
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={100}
-                editable={!creating}
-              />
-              <Text style={styles.label}>Parol</Text>
+              <Text style={styles.fieldHint}>Xodim shu raqam orqali hisobiga kiradi.</Text>
+              <Text style={styles.label}>{editingUser ? "Yangi parol (ixtiyoriy)" : "Parol"}</Text>
               <View style={styles.passwordBox}>
                 <TextInput
                   style={styles.passwordInput}
@@ -1015,16 +883,15 @@ export default function StaffManagement({
                   onChangeText={(value) => {
                     setPassword(value);
                     setFormError("");
-                    setSuccess("");
                   }}
                   placeholder={
                     editingUser
                       ? "O'zgartirmaslik uchun bo'sh qoldiring"
-                      : "5 xonali raqam"
+                      : "Kamida 5 belgi"
                   }
                   placeholderTextColor="#9AA6B5"
-                  keyboardType="number-pad"
-                  maxLength={5}
+                  autoComplete="new-password"
+                  accessibilityLabel={editingUser ? "Xodimning yangi paroli" : "Xodim uchun parol"}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -1050,43 +917,23 @@ export default function StaffManagement({
                 </Pressable>
               </View>
 
-              <Text style={styles.label}>Izoh (ixtiyoriy)</Text>
-              <TextInput
-                style={[styles.input, styles.descriptionInput]}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Xodim haqida izoh"
-                maxLength={1000}
-                multiline
-                editable={!creating}
-              />
-
-              <Text style={styles.label}>Rol</Text>
-              <View style={styles.roles}>
-                {(["yiguvchi", "sotuvchi", "product_creator"] as const).map(
-                  (item) => (
-                    <Pressable
-                      key={item}
-                      style={[
-                        styles.roleButton,
-                        role === item && styles.roleSelected,
-                      ]}
-                      onPress={() => setRole(item)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: role === item }}
-                    >
-                      <Text
-                        style={[
-                          styles.roleText,
-                          role === item && styles.roleTextSelected,
-                        ]}
-                      >
-                        {roleNames[item]}
-                      </Text>
-                    </Pressable>
-                  ),
-                )}
+              <View style={styles.permissionsCard}>
+                <Text style={styles.permissionsTitle}>Xodimning vakolatlari</Text>
+                <Text style={styles.permissionsText}>Uchala vakolat avtomatik beriladi.</Text>
+                <View style={styles.permissionItem}>
+                  <View style={[styles.permissionIcon, styles.productPermission]}><SymbolView name={{ ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" }} size={20} tintColor="#7654B5" /></View>
+                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Mahsulot yaratuvchi</Text><Text style={styles.permissionDescription}>Katalogga mahsulot qo‘shish</Text></View>
+                </View>
+                <View style={styles.permissionItem}>
+                  <View style={[styles.permissionIcon, styles.salesPermission]}><SymbolView name={{ ios: "bag.fill", android: "storefront", web: "storefront" }} size={20} tintColor="#BA6B1F" /></View>
+                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Sotuvchi</Text><Text style={styles.permissionDescription}>Mijozga savdo qilish</Text></View>
+                </View>
+                <View style={styles.permissionItem}>
+                  <View style={[styles.permissionIcon, styles.collectionPermission]}><SymbolView name={{ ios: "creditcard.fill", android: "payments", web: "payments" }} size={20} tintColor="#188064" /></View>
+                  <View style={styles.permissionCopy}><Text style={styles.permissionName}>Yig‘uvchi</Text><Text style={styles.permissionDescription}>Mijozlardan to‘lov qabul qilish</Text></View>
+                </View>
               </View>
+              {editingUser && <Text style={styles.fieldHint}>Telefon yoki parol o‘zgarsa, xodim qayta kirishi kerak.</Text>}
 
               {!!formError && (
                 <Text style={styles.error} accessibilityRole="alert">
@@ -1099,7 +946,7 @@ export default function StaffManagement({
                 disabled={creating}
               >
                 <Text style={styles.primaryText}>
-                  {editingUser ? "Saqlash" : "Xodim yaratish"}
+                  {creating ? "Saqlanmoqda..." : editingUser ? "O‘zgarishlarni saqlash" : "Xodimni qo‘shish"}
                 </Text>
               </Pressable>
               {editingUser && (
@@ -1339,17 +1186,22 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   label: { color: "#172536", fontSize: 14, fontWeight: "700", marginBottom: 8 },
-  loginLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  regenerateText: {
-    color: "#1677D2",
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
+  phoneBox: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: "#D7DFE8", borderRadius: 12, paddingHorizontal: 14 },
+  phonePrefix: { color: "#33465C", fontSize: 16, fontWeight: "600" },
+  phoneInput: { flex: 1, minWidth: 0, height: 50, color: "#172536", fontSize: 16 },
+  phoneComplete: { borderColor: "#188064" },
+  fieldHint: { color: "#627184", fontSize: 12, lineHeight: 19, marginTop: 8, marginBottom: 18 },
+  permissionsCard: { backgroundColor: "#F0F7FF", borderRadius: 12, padding: 14 },
+  permissionsTitle: { color: "#245884", fontSize: 13, fontWeight: "700", marginBottom: 5 },
+  permissionsText: { color: "#496681", fontSize: 13, lineHeight: 20 },
+  permissionItem: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: "#FFFFFF", borderRadius: 10, marginTop: 10 },
+  permissionIcon: { width: 38, height: 38, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  productPermission: { backgroundColor: "#F0EAFC" },
+  salesPermission: { backgroundColor: "#FFF0DE" },
+  collectionPermission: { backgroundColor: "#E3F5EE" },
+  permissionCopy: { flex: 1 },
+  permissionName: { color: "#172536", fontSize: 14, fontWeight: "700" },
+  permissionDescription: { color: "#627184", fontSize: 12, lineHeight: 18, marginTop: 3 },
   input: {
     height: 50,
     borderWidth: 1,
@@ -1360,7 +1212,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 18,
   },
-  descriptionInput: { height: 82, paddingTop: 12, textAlignVertical: "top" },
   passwordBox: {
     height: 50,
     borderWidth: 1,
@@ -1378,23 +1229,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  roles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  roleButton: {
-    minWidth: "45%",
-    flexGrow: 1,
-    borderWidth: 1,
-    borderColor: "#D7DFE8",
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    alignItems: "center",
-  },
-  roleSelected: { borderColor: "#1677D2", backgroundColor: "#EAF4FF" },
-  roleText: { color: "#627184", fontSize: 14, fontWeight: "700" },
-  roleTextSelected: { color: "#1677D2" },
   cancelButton: { alignItems: "center", padding: 12 },
   error: { color: "#C3333D", fontSize: 14, lineHeight: 20, marginTop: 14 },
-  success: { color: "#16865A", fontSize: 14, lineHeight: 20, marginTop: 14 },
   primaryButton: {
     height: 50,
     borderRadius: 12,
