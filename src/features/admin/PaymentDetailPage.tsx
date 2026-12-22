@@ -342,6 +342,9 @@ export default function PaymentDetailPage() {
         {!!payment.updatedAt && <Row label="Oxirgi tahrir" value={formatDate(payment.updatedAt)} />}
         {!!paymentCreatedAt && <Row label="To‘lov yaratilgan sana" value={formatDate(paymentCreatedAt)} />}
         <Row label="Qabul qilingan sana" value={formatDate(payment.paidAt)} />
+        {!!payment.assignmentId && <Row label="Boshliq rejasiga biriktirilgan" value="Ha" />}
+        {!!payment.assignmentWarning && <Row label="Reja haqida izoh" value={payment.assignmentWarning === "closed_by_admin" ? "Boshliq yopgan reja orqali oddiy tushum qabul qilingan" : "Kun tugagan reja orqali oddiy tushum qabul qilingan"} />}
+        {!!payment.assignmentClosure?.closedAt && <Row label="Reja yopilgan vaqt" value={formatDate(payment.assignmentClosure.closedAt)} />}
         <Row label="Qabul qilgan" value={receiverName} />
         {payment.status === "voided" && <>
           {!!payment.voidedAt && <Row label="Bekor qilingan sana" value={formatDate(payment.voidedAt)} />}

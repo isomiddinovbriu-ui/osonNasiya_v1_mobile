@@ -123,6 +123,7 @@ export default function DailyPlanPaymentsPage() {
           <Text style={[styles.status, item.status === "active" ? styles.activeStatus : styles.voidedStatus]}>{item.status === "active" ? "Faol" : "Bekor qilingan"}</Text>
         </View>
         <Text style={styles.amount}>{formatMoney(item.amount)}</Text>
+        {!!item.type && <Text style={styles.muted}>{item.type === "initial" ? "Boshlang‘ich to‘lov" : "Keyingi to‘lov"}</Text>}
         <Text style={styles.muted}>{formatDate(item.paidAt)}</Text>
         <Text style={styles.link}>To‘lovni ko‘rish ›</Text>
       </Pressable>}

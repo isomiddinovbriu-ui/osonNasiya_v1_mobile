@@ -18,6 +18,8 @@ import {
 } from "react-native";
 import { type Customer, type PaymentMethod } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
+import AssignmentSelection from "./AssignmentSelection";
+import { assignmentChoices, type AssignmentChoice } from "./assignments";
 import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
 import LocationPicker from "./LocationPicker";
@@ -182,6 +184,8 @@ export default function CustomerCreatePage() {
   const [paymentFieldError, setPaymentFieldError] = useState("");
   const [termMonths, setTermMonths] = useState("12");
   const [paymentDay, setPaymentDay] = useState("");
+  const [assignmentOptions, setAssignmentOptions] = useState<AssignmentChoice[] | null>(null);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [paymentDayPickerOpen, setPaymentDayPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [regionFormOpen, setRegionFormOpen] = useState(false);
@@ -838,6 +842,7 @@ export default function CustomerCreatePage() {
             long: longitude,
             totalPrice: price,
             downPayment: advance,
+            ...(advance > 0 && selectedAssignmentId ? { assignmentId: selectedAssignmentId } : {}),
             ...(advance > 0 && paymentMethod
               ? { paymentMethod, ...paymentExtraFields(paymentMethod, cardNumber, provider, providerName) }
               : {}),
@@ -848,11 +853,13 @@ export default function CustomerCreatePage() {
         },
       );
       setCreated(result.customer);
+      setSelectedAssignmentId("");
       setCardNumber("");
       if (draftKey) void AsyncStorage.removeItem(draftKey);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401)
         await handleSessionExpired();
+      else if (assignmentChoices(cause)) setAssignmentOptions(assignmentChoices(cause));
       else
         setFormError(
           cause instanceof Error ? cause.message : "Mijoz yaratilmadi.",
@@ -905,6 +912,7 @@ export default function CustomerCreatePage() {
 
   return (
     <View ref={viewportRef} style={styles.screen}>
+      <AssignmentSelection choices={assignmentOptions} onClose={() => setAssignmentOptions(null)} onSelect={(value) => { setSelectedAssignmentId(value); setAssignmentOptions(null); setFormError("Reja tanlandi. Mijoz yaratishni qayta tasdiqlang."); }} />
       <BlurTargetView ref={regionBlurTargetRef} style={styles.screen}>
         <FullScreenLoading active={saving} message="Mijoz yaratilmoqda...">
           <KeyboardAvoidingView

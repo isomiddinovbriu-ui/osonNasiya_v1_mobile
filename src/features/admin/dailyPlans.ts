@@ -7,6 +7,7 @@ export type DailyPlanPayment = {
   customerId: string;
   mijoz_id: number;
   amount: number;
+  type?: "initial" | "installment";
   receivedBy: string;
   paidAt: string;
   status: "active" | "voided";
@@ -19,6 +20,7 @@ export type DailyPlan = {
   date: string;
   status: "open" | "closed";
   createdAt: string;
+  openedAt?: string | null;
   closedAt: string | null;
   paymentCount: number;
   totalAmount: number;

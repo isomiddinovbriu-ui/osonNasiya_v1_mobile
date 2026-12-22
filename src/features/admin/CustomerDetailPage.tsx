@@ -29,12 +29,14 @@ import {
   type CustomerPayment,
   type PaymentMethod,
 } from "./customers";
-import { type DailyPlan, getDailyPlans, isObjectId, tashkentToday } from "./dailyPlans";
+import { getDailyPlans, isObjectId } from "./dailyPlans";
 import LoadingMark from "./LoadingMark";
 import { formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
 import PaymentMethodFields, { ProviderIcon } from "./PaymentMethodFields";
 import PaymentEditModal from "./PaymentEditModal";
+import AssignmentSelection from "./AssignmentSelection";
+import { assignmentChoices, type AssignmentChoice } from "./assignments";
 import {
   fullCardForLast4,
   paymentDetailsError,
@@ -157,17 +159,19 @@ export default function CustomerDetailPage({
   paymentsOnly?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { mijoz_id, dailyPlanId } = useLocalSearchParams<{
+  const { mijoz_id, dailyPlanId, assignmentId } = useLocalSearchParams<{
     mijoz_id: string;
     dailyPlanId?: string;
+    assignmentId?: string;
   }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [assignmentOptions, setAssignmentOptions] = useState<AssignmentChoice[] | null>(null);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [detailNames, setDetailNames] = useState<DetailNames | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [role, setRole] = useState<User["role"] | null>(null);
   const [currentUserId, setCurrentUserId] = useState("");
   const [ownedPlanIds, setOwnedPlanIds] = useState<string[]>([]);
-  const [selectedPlan, setSelectedPlan] = useState<DailyPlan | null>(null);
   const [voidRequests, setVoidRequests] = useState<
     Record<string, "pending" | "approved" | "rejected">
   >({});
@@ -338,12 +342,6 @@ export default function CustomerDetailPage({
       setRole(session.user.role);
       setCurrentUserId(session.user.id);
       setCustomer(result.customer);
-      if (paymentsOnly && dailyPlanId) {
-        if (!isObjectId(dailyPlanId)) throw new Error("Reja IDsi noto‘g‘ri.");
-        const detail = await apiRequest<{ plan: DailyPlan }>(`/daily-plans/${dailyPlanId}`, { headers });
-        if (version !== loadVersion.current) return;
-        setSelectedPlan(detail.plan);
-      } else setSelectedPlan(null);
       if (paymentsOnly && session.user.role === "yiguvchi") {
         const ownPlans = await getDailyPlans(token, `?regionId=${encodeURIComponent(result.customer.regionId)}`);
         if (version !== loadVersion.current) return;
@@ -380,7 +378,7 @@ export default function CustomerDetailPage({
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  }, [mijoz_id, paymentsOnly, dailyPlanId]);
+  }, [mijoz_id, paymentsOnly]);
 
   useFocusEffect(
     useCallback(() => {
@@ -397,15 +395,17 @@ export default function CustomerDetailPage({
   async function addPayment() {
     if (paymentRequestInFlight.current) return;
     if (!customer || !mijoz_id || !/^[1-9]\d*$/.test(mijoz_id)) return;
-    const paymentPath = dailyPlanId
+    const paymentPath = assignmentId
+      ? `/assignments/${encodeURIComponent(assignmentId)}/customers/${mijoz_id}/payments`
+      : dailyPlanId
       ? `/daily-plans/${encodeURIComponent(dailyPlanId)}/customers/${mijoz_id}/payments`
       : `/customers/${mijoz_id}/payments`;
     const pending =
       paymentAttempt.current?.path === paymentPath
         ? paymentAttempt.current
         : null;
-    if (dailyPlanId && !pending && (!isObjectId(dailyPlanId) || selectedPlan?.id !== dailyPlanId || selectedPlan.regionId !== customer.regionId || selectedPlan.status !== "open" || selectedPlan.date !== tashkentToday())) {
-      setPaymentError("Bu mijoz uchun bugungi ochiq reja topilmadi. Rejani yangilang.");
+    if (dailyPlanId && !isObjectId(dailyPlanId)) {
+      setPaymentError("Reja IDsi noto‘g‘ri.");
       return;
     }
     let body = pending?.body;
@@ -435,6 +435,7 @@ export default function CustomerDetailPage({
       body = JSON.stringify({
         amount: paymentAmount,
         method,
+        ...(!assignmentId && selectedAssignmentId ? { assignmentId: selectedAssignmentId } : {}),
         ...paymentExtraFields(method!, cardNumber, provider, providerName),
       });
     }
@@ -475,7 +476,8 @@ export default function CustomerDetailPage({
       setPaymentStep(0);
       setFurthestPaymentStep(1);
       setCustomer(result.customer);
-      setPaymentNotice("");
+      setSelectedAssignmentId("");
+      setPaymentNotice(result.payment.assignmentWarning ? "Yopilgan reja sahifasidan to‘lov qabul qilindi. Pul oddiy tushumga yozildi." : result.payment.assignmentId ? "To‘lov boshliq belgilagan rejaga biriktirildi." : result.payment.dailyPlanId ? "To‘lov saqlandi va mos kunlik rejangizga biriktirildi." : "To‘lov rejasiz saqlandi.");
       try {
         const latest = await apiRequest<{ customer: Customer }>(
           `/customers/${mijoz_id}`,
@@ -490,6 +492,8 @@ export default function CustomerDetailPage({
         );
       }
     } catch (cause) {
+      const choices = assignmentChoices(cause);
+      if (choices) { paymentAttempt.current = null; setRetryPayment(false); setAssignmentOptions(choices); return; }
       if (cause instanceof ApiError && cause.status === 401) {
         await deleteStoredToken();
         router.replace("/");
@@ -619,10 +623,11 @@ export default function CustomerDetailPage({
     Math.abs(customer.long) <= 180
       ? { latitude: customer.lat, longitude: customer.long }
       : null;
-  const planReady = !dailyPlanId || (selectedPlan?.id === dailyPlanId && selectedPlan.status === "open" && selectedPlan.date === tashkentToday() && selectedPlan.regionId === customer?.regionId);
+
 
   return (
     <View style={styles.screen}>
+      <AssignmentSelection choices={assignmentOptions} onClose={() => setAssignmentOptions(null)} onSelect={(value) => { setSelectedAssignmentId(value); setAssignmentOptions(null); setPaymentError("Reja tanlandi. To‘lovni qayta tasdiqlang."); }} />
       <BlurTargetView
         ref={paymentBlurTargetRef}
         style={styles.screen}
@@ -803,8 +808,7 @@ export default function CustomerDetailPage({
         )}
         {paymentsOnly && !!dailyPlanId && <View style={styles.card}>
           <Text style={styles.sectionTitle}>Kunlik reja orqali to‘lov</Text>
-          <Text style={styles.muted}>{selectedPlan ? `${selectedPlan.date} · ${selectedPlan.status === "open" ? "Ochiq" : "Yopiq"}` : "Reja yuklanmoqda..."}</Text>
-          {!planReady && !loading && <Text style={styles.error}>To‘lov uchun bugungi ochiq va mijoz hududiga mos reja kerak.</Text>}
+          <Text style={styles.muted}>To‘lov sizning bugungi ochiq rejangizga avtomatik biriktiriladi. Mos reja bo‘lmasa, rejasiz saqlanadi.</Text>
         </View>}
         {customer && (
           <>
@@ -1482,11 +1486,11 @@ export default function CustomerDetailPage({
             style={[
               styles.submitPayment,
               styles.footerButton,
-              (savingPayment || (!planReady && !retryPayment) || (paymentStep === 0 && loading)) &&
+              (savingPayment || (paymentStep === 0 && loading)) &&
                 styles.disabled,
             ]}
             onPress={nextPaymentStep}
-            disabled={savingPayment || (!planReady && !retryPayment) || (paymentStep === 0 && loading)}
+            disabled={savingPayment || (paymentStep === 0 && loading)}
             accessibilityRole="button"
           >
             <Text style={styles.submitText}>

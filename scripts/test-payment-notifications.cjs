@@ -1,0 +1,26 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const calls = [];
+const reply = { totalAmount: 6500000, total: 100, payments: [{ amount: 450000 }] };
+const exportsObject = {};
+const code = ts.transpileModule(fs.readFileSync('src/features/admin/paymentNotifications.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+vm.runInNewContext(code, { exports: exportsObject, URLSearchParams, require: name => name === './api' ? { apiRequest: async (path, options) => { calls.push({ path, options }); return reply; } } : { isObjectId: value => /^[a-f0-9]{24}$/i.test(value), validPlanDate: value => /^\d{4}-\d{2}-\d{2}$/.test(value) } });
+(async () => {
+  await exportsObject.getPaymentNotifications('boss-token', { is_read: false, date: '2026-12-22', page: 2 });
+  const query = new URLSearchParams(calls[0].path.split('?')[1]);
+  assert.equal(query.get('is_read'), 'false'); assert.equal(query.get('page'), '2');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer boss-token');
+  await exportsObject.markPaymentNotificationRead('token', 'notification-id');
+  assert.equal(calls[1].path, '/notifications/payments/notification-id/read'); assert.equal(calls[1].options.method, 'PATCH');
+  await exportsObject.markPaymentNotificationRead('token');
+  assert.equal(calls[2].path, '/notifications/payments/read-all');
+  const result = await exportsObject.getRegionPayments('token', 'a'.repeat(24), '2026-12-22', 2);
+  assert.match(calls[3].path, /payments\?date=2026-12-22&page=2&limit=20$/);
+  assert.equal(result.totalAmount, 6500000); assert.equal(result.payments[0].amount, 450000);
+  const count = calls.length;
+  assert.throws(() => exportsObject.getRegionPayments('token', 'invalid', '2026-12-22'));
+  assert.equal(calls.length, count);
+  console.log('To‘lov bildirishnomalari: filtrlar, token, o‘qilganlik IDsi, umumiy belgilash, kunlik tushum va noto‘g‘ri ID tekshirildi.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

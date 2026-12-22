@@ -177,6 +177,8 @@ export default function App() {
   );
   const [regionUnreadCount, setRegionUnreadCount] = useState<number | null>(null);
   const [customerUnreadCount, setCustomerUnreadCount] = useState<number | null>(null);
+  const [assignmentUnreadCount, setAssignmentUnreadCount] = useState<number | null>(null);
+  const [paymentUnreadCount, setPaymentUnreadCount] = useState<number | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
@@ -329,7 +331,7 @@ export default function App() {
         try {
           const token = await getStoredToken();
           if (!token) return;
-          const [products, monthly, regions, customers] = await Promise.allSettled([
+          const [products, monthly, regions, customers, assignments, payments] = await Promise.allSettled([
             getProductNotifications(token, { page: 1, limit: 1 }),
             canSeeMonthly
               ? getMonthlyPaymentNotifications(token, {
@@ -340,6 +342,8 @@ export default function App() {
               : Promise.resolve(null),
             getRegionNotifications(token, { page: 1, limit: 1 }),
             getCustomerNotifications(token, { page: 1, limit: 1 }),
+            apiRequest<{ unreadCount: number }>("/notifications/assignments?limit=1", { headers: { Authorization: `Bearer ${token}` } }),
+            user?.role === "org_admin" ? apiRequest<{ unreadCount: number }>("/notifications/payments?limit=1", { headers: { Authorization: `Bearer ${token}` } }) : Promise.resolve(null),
           ]);
           if (!active) return;
           setProductUnreadCount(
@@ -347,6 +351,8 @@ export default function App() {
           );
           setRegionUnreadCount(regions.status === "fulfilled" ? regions.value.unreadCount : null);
           setCustomerUnreadCount(customers.status === "fulfilled" ? customers.value.unreadCount : null);
+          setAssignmentUnreadCount(assignments.status === "fulfilled" ? assignments.value.unreadCount : null);
+          setPaymentUnreadCount(payments.status === "fulfilled" ? payments.value?.unreadCount ?? null : null);
           setMonthlyNotificationCount(
             monthly.status === "fulfilled" && monthly.value
               ? monthly.value.counts.due + monthly.value.counts.partial
@@ -358,6 +364,7 @@ export default function App() {
             setProductUnreadCount(null);
             setRegionUnreadCount(null);
             setCustomerUnreadCount(null);
+            setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
           }
         }
       }
@@ -463,6 +470,7 @@ export default function App() {
       setProductUnreadCount(null);
       setRegionUnreadCount(null);
       setCustomerUnreadCount(null);
+      setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
       setFailedAvatar(null);
       setDashboardRefreshKey((current) => current + 1);
       setModePickerOpen(false);
@@ -521,6 +529,7 @@ export default function App() {
       setProductUnreadCount(null);
       setRegionUnreadCount(null);
       setCustomerUnreadCount(null);
+      setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
       setPassword("");
       setUseSystemKeyboard(user?.accountRole === "super_admin");
       setLogin(
@@ -653,7 +662,7 @@ export default function App() {
             },
           ]
         : []),
-      ...(user.role === "org_admin" || user.role === "yiguvchi"
+      ...(user.role === "org_admin" || user.role === "yiguvchi" || user.role === "super_admin"
         ? [
             {
               title: "Ish ro‘yxati",
@@ -746,6 +755,8 @@ export default function App() {
             },
           ]
         : []),
+      { title: "Boshliq rejalari", shortTitle: "Rejalar", href: "/assignments" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const },
+      ...(user.role === "org_admin" || user.role === "super_admin" ? [{ title: "Hudud tushumlari", href: "/notifications/region-payments" as Href, icon: { ios: "banknote", android: "payments", web: "payments" } as const }] : []),
       { title: "Hududlar boshqaruvi", shortTitle: "Hududlar", href: "/regions" as Href, icon: { ios: "map", android: "map", web: "map" } as const },
       ...(user.role === "super_admin"
         ? [
@@ -869,6 +880,8 @@ export default function App() {
                           <Text style={styles.callBadgeText}>{regionUnreadCount > 99 ? "99+" : regionUnreadCount}</Text>
                         </View>
                       )}
+                      {user.role === "org_admin" && !!paymentUnreadCount && <View style={[styles.callBadge, { bottom: -15, top: undefined, right: 10, backgroundColor: "#16804A" }]}><Text style={styles.callBadgeText}>{paymentUnreadCount > 99 ? "99+" : paymentUnreadCount}</Text></View>}
+                      {!!assignmentUnreadCount && <View style={[styles.callBadge, { top: 18, right: -20, backgroundColor: "#2369B5" }]}><Text style={styles.callBadgeText}>{assignmentUnreadCount > 99 ? "99+" : assignmentUnreadCount}</Text></View>}
                       {customerUnreadCount !== null && customerUnreadCount > 0 && (
                         <View style={[styles.callBadge, styles.customerNotificationBadge]}>
                           <Text style={styles.callBadgeText}>{customerUnreadCount > 99 ? "99+" : customerUnreadCount}</Text>

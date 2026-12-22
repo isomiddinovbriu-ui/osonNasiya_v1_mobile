@@ -2,6 +2,10 @@ export type CustomerPayment = {
   id: string;
   paymentId: string;
   dailyPlanId?: string | null;
+  assignmentId?: string | null;
+  assignmentContextId?: string | null;
+  assignmentWarning?: "closed_by_admin" | "closed_by_day_end" | null;
+  assignmentClosure?: { closedAt: string | null; closedBy: string | null } | null;
   allocations?: { month: string; amount: number }[];
   type: "initial" | "installment";
   amount: number;

@@ -29,6 +29,8 @@ type SalesStats = {
 };
 type CollectionPeriod = {
   amount: number;
+  plannedAmount?: number;
+  unplannedAmount?: number;
   paymentCount: number;
   customerCount: number;
   initialAmount: number;
@@ -182,6 +184,8 @@ function CollectionCard({ title, value, tint, paidBreakdown, onOpenPaidCategory,
     <Text style={styles.collectionAmount} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>{money(value.amount)}</Text>
     <Text style={styles.amountWords}>({formatMoneyWithUnits(value.amount)})</Text>
     <Text style={styles.statDetail}>{value.customerCount} kishi · {value.paymentCount} ta to‘lov</Text>
+    {value.plannedAmount != null && <CollectionBreakdown label="Rejali tushum" amount={value.plannedAmount} />}
+    {value.unplannedAmount != null && <CollectionBreakdown label="Rejasiz tushum" amount={value.unplannedAmount} />}
     {paidBreakdown ? <>
       <CollectionPaymentRow label="Shu oy uchun to‘langan" amount={paidBreakdown.paidAmount} count={paidBreakdown.paidCustomerCount} onPress={onOpenPaidCategory ? () => onOpenPaidCategory("current_month") : undefined} />
       <CollectionPaymentRow label="Boshlang‘ich to‘lov" amount={paidBreakdown.initialPaidAmount} count={paidBreakdown.initialPaidCustomerCount} onPress={onOpenPaidCategory ? () => onOpenPaidCategory("initial") : undefined} />

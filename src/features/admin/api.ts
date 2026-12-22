@@ -17,7 +17,7 @@ export type AuthResult = {
 };
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public data?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -82,7 +82,7 @@ export async function apiRequest<T>(
       if (typeof data === "string") {
         try { message = JSON.parse(data).message; } catch { message = data; }
       }
-      throw new ApiError(message || "So'rov bajarilmadi.", response.status);
+      throw new ApiError(message || "So'rov bajarilmadi.", response.status, typeof data === "object" && data !== null ? data as Record<string, unknown> : undefined);
     }
     return data as T;
   } catch (error) {

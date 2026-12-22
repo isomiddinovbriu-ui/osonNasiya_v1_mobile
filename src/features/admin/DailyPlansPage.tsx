@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ContactDatePicker from "./ContactDatePicker";
-import { formatMoney } from "./customers";
+import { formatDate, formatMoney } from "./customers";
 import { type DailyPlan, type PlanCustomer, formatPlanDate, getDailyPlans, isObjectId, tashkentToday, validPlanDate } from "./dailyPlans";
 import { formatMoneyWithUnits } from "./money";
 import { PullRefreshControl, PullRefreshFeedback } from "./PullRefresh";
@@ -24,6 +24,10 @@ export default function DailyPlansPage() {
   const [regionSearch, setRegionSearch] = useState("");
   const regionSearchRef = useRef<TextInput>(null);
   const [date, setDate] = useState(tashkentToday);
+  const [filterDate, setFilterDate] = useState("");
+  const [filterRegion, setFilterRegion] = useState("");
+  const [filterOwner, setFilterOwner] = useState("");
+  const [planQuery, setPlanQuery] = useState("");
   const [plans, setPlans] = useState<DailyPlan[]>([]);
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   const [customers, setCustomers] = useState<PlanCustomer[]>([]);
@@ -55,9 +59,9 @@ export default function DailyPlansPage() {
       const [session, regionResult, list] = await Promise.all([
         getAuthSession({ headers }),
         apiRequest<{ regions: Region[] }>("/regions", { headers }),
-        getDailyPlans(access),
+        getDailyPlans(access, planQuery),
       ]);
-      if (session.user.role !== "yiguvchi" && session.user.role !== "org_admin") { router.replace("/"); return; }
+      if (!["yiguvchi", "org_admin", "super_admin"].includes(session.user.role)) { router.replace("/"); return; }
       setToken(access); setUser(session.user); setRegions(regionResult.regions); setPlans(list.plans);
       if (id && isObjectId(id)) {
         const detail = await apiRequest<{ plan: DailyPlan }>(`/daily-plans/${id}`, { headers });
@@ -67,7 +71,7 @@ export default function DailyPlansPage() {
       if (cause instanceof ApiError && cause.status === 401) await expire();
       else setError(cause instanceof Error ? cause.message : "Rejalar yuklanmadi.");
     } finally { setLoading(false); }
-  }, [id, expire]);
+  }, [id, expire, planQuery]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -169,7 +173,7 @@ export default function DailyPlansPage() {
 
   const today = tashkentToday();
   const canChange = plan && user?.role === "yiguvchi" && plan.ownerId === user.id && plan.date === today;
-  const canPay = plan?.status === "open" && plan.date === today;
+  const canPay = user?.role === "yiguvchi" || user?.role === "org_admin";
   const searchPending = customerSearch.trim() !== appliedCustomerSearch;
   const regionName = (value: string) => regions.find((item) => item.id === value)?.name || value;
   const selectedRegion = regions.find((item) => item.id === regionId);
@@ -202,6 +206,10 @@ export default function DailyPlansPage() {
         </View>
         <Text style={styles.amount}>{formatMoney(plan.totalAmount)}</Text>
         <Text style={styles.muted}>{plan.paymentCount} ta faol to‘lov</Text>
+        <Text style={styles.muted}>Yaratilgan: {formatDate(plan.createdAt)}</Text>
+        {!!plan.openedAt && <Text style={styles.muted}>Oxirgi ochilgan: {formatDate(plan.openedAt)}</Text>}
+        {!!plan.closedAt && <Text style={styles.muted}>Yopilgan: {formatDate(plan.closedAt)}</Text>}
+        <Text style={styles.muted}>To‘lovlar qabul qiluvchi, mijoz hududi va o‘sha paytdagi ochiq rejaga qarab avtomatik biriktiriladi.</Text>
         <Pressable style={styles.historyLink} onPress={() => router.push({ pathname: "/daily-plans/payments", params: { id: plan.id } })} accessibilityRole="button">
           <Text style={styles.historyLinkText}>To‘lovlar tarixi</Text>
           <Text style={styles.historyLinkCount}>{plan.payments.length} ta ›</Text>
@@ -269,12 +277,29 @@ export default function DailyPlansPage() {
         <Pressable style={styles.button} disabled={busy} onPress={() => void createPlan()} accessibilityRole="button"><Text style={styles.buttonText}>{busy ? "Ochilmoqda..." : "Reja ochish"}</Text></Pressable>
       </View>}
       <Text style={styles.heading}>Rejalar</Text>
+      <View style={styles.card}>
+        <Text style={styles.heading}>Rejalarni saralash</Text>
+        <TextInput style={styles.regionSearch} value={filterDate} onChangeText={setFilterDate} placeholder="Sana: YYYY-MM-DD" accessibilityLabel="Reja sanasi bo‘yicha filtr" />
+        <TextInput style={styles.regionSearch} value={filterRegion} onChangeText={setFilterRegion} placeholder="Hudud ID" autoCapitalize="none" accessibilityLabel="Hudud ID bo‘yicha filtr" />
+        {user?.role !== "yiguvchi" && <TextInput style={styles.regionSearch} value={filterOwner} onChangeText={setFilterOwner} placeholder="Xodim ID" autoCapitalize="none" accessibilityLabel="Reja egasi ID bo‘yicha filtr" />}
+        <Pressable style={styles.button} accessibilityRole="button" onPress={() => {
+          if (filterDate && !validPlanDate(filterDate)) { setError("Sanani YYYY-MM-DD shaklida kiriting."); return; }
+          if ((filterRegion && !isObjectId(filterRegion.trim())) || (filterOwner && !isObjectId(filterOwner.trim()))) { setError("Hudud yoki xodim IDsi noto‘g‘ri."); return; }
+          const query = new URLSearchParams();
+          if (filterDate) query.set("date", filterDate);
+          if (filterRegion.trim()) query.set("regionId", filterRegion.trim());
+          if (user?.role !== "yiguvchi" && filterOwner.trim()) query.set("ownerId", filterOwner.trim());
+          setPlanQuery(query.size ? `?${query}` : "");
+        }}><Text style={styles.buttonText}>Saralash</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setFilterDate(""); setFilterRegion(""); setFilterOwner(""); setPlanQuery(""); }}><Text style={styles.link}>Filtrlarni tozalash</Text></Pressable>
+      </View>
       {plans.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => { resetCustomerView(); router.setParams({ id: item.id }); }} accessibilityRole="button">
         <View style={styles.planCardHeader}>
           <Text style={[styles.heading, styles.planCardName]}>{regionName(item.regionId)}</Text>
           <Text style={[styles.planStatus, item.status === "open" ? styles.planStatusOpen : styles.planStatusClosed]}>{item.status === "open" ? "Ochiq" : "Yopiq"}</Text>
         </View>
         <Text style={styles.muted}>{formatPlanDate(item.date)}</Text>
+        {user?.role !== "yiguvchi" && <Text style={styles.muted}>Reja egasi: {item.ownerId}</Text>}
         <Text style={styles.amount}>{formatMoney(item.totalAmount)} · {item.paymentCount} ta to‘lov</Text>
       </Pressable>)}
       {!loading && plans.length === 0 && <Text style={styles.muted}>Hozircha reja yo‘q.</Text>}
