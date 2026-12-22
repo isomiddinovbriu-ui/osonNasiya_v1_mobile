@@ -2,12 +2,21 @@ export type CustomerPayment = {
   id: string;
   paymentId: string;
   dailyPlanId?: string | null;
-  allocations?: unknown[];
+  allocations?: { month: string; amount: number }[];
   type: "initial" | "installment";
   amount: number;
   remainingBalanceAfter: number | null;
   method: PaymentMethod;
   receivedBy: string;
+  receivedByRole?: string | null;
+  updatedBy?: string | null;
+  updatedByRole?: string | null;
+  updatedAt?: string | null;
+  isLate?: boolean;
+  daysLate?: number;
+  paidAfterContractEnd?: boolean;
+  contractEndDate?: string | null;
+  timingAtReceipt?: { isLate: boolean; daysLate: number; paidAfterContractEnd: boolean; contractEndDate: string | null } | null;
   paidAt: string;
   forMonth: string | null;
   cardLast4: string | null;
@@ -39,6 +48,13 @@ export type Customer = {
   totalPrice: number;
   downPayment: number;
   termMonths: number;
+  paymentDay?: number;
+  firstPaymentDate?: string | null;
+  contractEndDate?: string | null;
+  dueAmount?: number;
+  isOverdue?: boolean;
+  daysOverdue?: number;
+  isContractOverdue?: boolean;
   totalPaid: number;
   remainingBalance: number;
   description?: string;
@@ -76,4 +92,10 @@ export function formatDate(value: string) {
 
 export function validPaymentMonth(value: string) {
   return /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(value);
+}
+
+export function formatContractDate(value: string | null | undefined) {
+  if (!value) return "—";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : value;
 }

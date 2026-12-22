@@ -18,9 +18,12 @@ type SalesPayment = {
   addPhoneNumber?: string | null;
   type: "initial" | "installment";
   amount: number;
+  allocations?: { month: string; amount: number }[];
+  currentMonthAmount?: number;
+  otherMonthAmount?: number;
   forMonth: string | null;
   paidAt: string;
-  category: Exclude<PaymentCategory, "installment">;
+  category: Exclude<PaymentCategory, "installment"> | "mixed";
 };
 type PaymentsResponse = {
   month: string;
@@ -46,6 +49,7 @@ function monthLabel(value: string) {
 }
 
 function paymentCategoryLabel(category: SalesPayment["category"]) {
+  if (category === "mixed") return "Shu va boshqa oylar";
   return categories.find((item) => item.id === category)?.label ?? category;
 }
 
@@ -157,6 +161,8 @@ export default function DashboardSalesPaymentsPage() {
         <Text style={styles.amountWords}>{formatMoneyWithUnits(item.amount)}</Text>
         {!!(item.phoneNumber || item.addPhoneNumber) && <Text style={styles.phone}>{[item.phoneNumber, item.addPhoneNumber].filter(Boolean).join(" · ")}</Text>}
         <View style={styles.metaRow}><Text style={styles.metaLabel}>Toifa</Text><Text style={styles.metaValue}>{paymentCategoryLabel(item.category)}</Text></View>
+        {item.type === "installment" && item.currentMonthAmount != null && <View style={styles.metaRow}><Text style={styles.metaLabel}>Tanlangan oy ulushi</Text><Text style={styles.metaValue}>{formatMoney(item.currentMonthAmount)}</Text></View>}
+        {item.type === "installment" && item.otherMonthAmount != null && <View style={styles.metaRow}><Text style={styles.metaLabel}>Boshqa oylar ulushi</Text><Text style={styles.metaValue}>{formatMoney(item.otherMonthAmount)}</Text></View>}
         {!!item.forMonth && <View style={styles.metaRow}><Text style={styles.metaLabel}>Qaysi oy uchun</Text><Text style={styles.metaValue}>{monthLabel(item.forMonth)}</Text></View>}
         <View style={styles.metaRow}><Text style={styles.metaLabel}>Qabul qilingan sana</Text><Text style={styles.metaValue}>{formatDate(item.paidAt)}</Text></View>
         <Text style={styles.detailsLink}>To‘lov tafsilotlari ›</Text>

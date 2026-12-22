@@ -51,7 +51,7 @@ const filterFields = [
   { key: "description", label: "Izoh", keyboard: "default" },
   { key: "paymentId", label: "To'lov ID", keyboard: "default" },
   { key: "receivedBy", label: "To'lovni olgan xodim ID", keyboard: "default" },
-  { key: "paymentMonth", label: "Qaysi oy uchun", keyboard: "default" },
+  { key: "paymentMonth", label: "Qoplangan oy", keyboard: "default" },
   { key: "createdFrom", label: "Yaratilgan: dan", keyboard: "default" },
   { key: "createdTo", label: "Yaratilgan: gacha", keyboard: "default" },
   { key: "paidFrom", label: "To'langan: dan", keyboard: "default" },

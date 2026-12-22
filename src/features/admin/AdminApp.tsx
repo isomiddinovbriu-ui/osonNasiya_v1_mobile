@@ -149,7 +149,7 @@ export default function App() {
   const [editingLogin, setEditingLogin] = useState(true);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [useSystemKeyboard, setUseSystemKeyboard] = useState(true);
+  const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,6 +188,7 @@ export default function App() {
       const savedLogin = await getRememberedLogin();
       setLogin(savedLogin?.identifier ?? "");
       setLoginType(savedLogin?.type ?? "phone");
+      setUseSystemKeyboard(savedLogin?.type === "super_admin");
       setEditingLogin(!savedLogin);
     } catch {
       setLogin("");
@@ -203,6 +204,7 @@ export default function App() {
         if (active && savedLogin) {
           setLogin(savedLogin.identifier);
           setLoginType(savedLogin.type);
+          setUseSystemKeyboard(savedLogin.type === "super_admin");
           setEditingLogin(false);
         }
       } catch {
@@ -488,7 +490,7 @@ export default function App() {
     setPassword("");
     setEditingLogin(true);
     setShowPassword(false);
-    setUseSystemKeyboard(true);
+    setUseSystemKeyboard(type === "super_admin");
     setError("");
   }
 
@@ -520,6 +522,7 @@ export default function App() {
       setRegionUnreadCount(null);
       setCustomerUnreadCount(null);
       setPassword("");
+      setUseSystemKeyboard(user?.accountRole === "super_admin");
       setLogin(
         (user?.role === "super_admin" ? user.login : user?.phoneNumber) ||
           login,
@@ -676,7 +679,7 @@ export default function App() {
             },
           ]
         : []),
-      ...(user.role === "org_admin"
+      ...(user.role === "org_admin" || user.role === "super_admin"
         ? [
             {
               title: "Bekor qilish so‘rovlari",
@@ -1418,6 +1421,7 @@ export default function App() {
                 !editingLogin && styles.savedLoginPinSection,
               ]}
             >
+              <View style={styles.pinHeader}>
               <View style={styles.pinTitleRow}>
                 <Text style={styles.pinTitle}>Parolni kiriting</Text>
                 <Pressable
@@ -1437,10 +1441,36 @@ export default function App() {
                   />
                 </Pressable>
               </View>
+                <View style={styles.keyboardModes}>
+                  {([
+                    { value: false, label: "Raqamli panel", icon: { ios: "circle.grid.3x3", android: "dialpad", web: "dialpad" } },
+                    { value: true, label: "Klaviatura", icon: { ios: "keyboard", android: "keyboard", web: "keyboard" } },
+                  ] as const).map((option) => {
+                    const selected = useSystemKeyboard === option.value;
+                    return <Pressable
+                      key={option.label}
+                      onPress={() => {
+                        if (selected) return;
+                        Keyboard.dismiss();
+                        setUseSystemKeyboard(option.value);
+                      }}
+                      disabled={loading}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, disabled: loading }}
+                      accessibilityLabel={option.label}
+                      style={({ pressed }) => [styles.keyboardModeButton, selected && styles.keyboardModeSelected, pressed && styles.keyboardModePressed]}
+                    >
+                      <SymbolView name={option.icon} tintColor={selected ? "#1677D2" : "#7C899B"} size={17} />
+                      <Text style={[styles.keyboardModeText, selected && styles.keyboardModeTextSelected]}>{option.label}</Text>
+                    </Pressable>;
+                  })}
+                </View>
+              </View>
 
               {useSystemKeyboard ? (
                 <TextInput
                   style={styles.systemPasswordInput}
+                  autoFocus
                   value={password}
                   onChangeText={(value) => {
                     setPassword(value);
@@ -1576,20 +1606,6 @@ export default function App() {
               <Text style={styles.help}>
                 Parolni unutdingizmi? Tizim administratoriga murojaat qiling.
               </Text>
-              <Pressable
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setUseSystemKeyboard((current) => !current);
-                }}
-                accessibilityRole="button"
-                style={styles.keyboardSwitchButton}
-              >
-                <Text style={styles.keyboardSwitch}>
-                  {useSystemKeyboard
-                    ? "Raqamli panelga qaytish"
-                    : "Oddiy klaviatura bilan kiritish"}
-                </Text>
-              </Pressable>
               {loginType === "super_admin" && (
                 <Pressable
                   disabled={loading}
@@ -1721,6 +1737,7 @@ const styles = StyleSheet.create({
   changeLoginText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
   pinSection: { alignItems: "center", marginTop: 32 },
   savedLoginPinSection: { marginTop: 44 },
+  pinHeader: { width: "100%", maxWidth: 340, alignItems: "center", gap: 14 },
   pinTitleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1827,12 +1844,25 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   label: { color: "#172536", fontSize: 14, fontWeight: "700", marginBottom: 8 },
-  keyboardSwitchButton: {
-    alignSelf: "center",
+  keyboardModes: { width: 272, maxWidth: "100%", flexDirection: "row", padding: 3, gap: 3, borderRadius: 13, backgroundColor: "#E9EDF3" },
+  keyboardModeButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 7,
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "transparent",
+    borderRadius: 10,
   },
-  keyboardSwitch: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
+  keyboardModeSelected: { backgroundColor: "#FFFFFF", borderColor: "#D8E2ED" },
+  keyboardModePressed: { opacity: 0.65 },
+  keyboardModeText: { color: "#7C899B", fontSize: 12, fontWeight: "600", flexShrink: 1 },
+  keyboardModeTextSelected: { color: "#1677D2", fontWeight: "700" },
   loginInputCard: {
     minHeight: 58,
     flexDirection: "row",

@@ -298,6 +298,6 @@ const styles = StyleSheet.create({
   current: { fontSize: 12, fontWeight: "600", marginTop: 5 },
   dimmed: { opacity: 0.6 },
   error: { color: "#C3333D", fontSize: 14, lineHeight: 21, marginTop: 18 },
-  signOut: { alignSelf: "center", padding: 14, minHeight: 48, marginTop: 24 },
-  signOutText: { color: "#627184", fontSize: 14, fontWeight: "600" },
+  signOut: { alignSelf: "center", paddingVertical: 14, paddingHorizontal: 24, minHeight: 48, marginTop: 24, borderRadius: 12, backgroundColor: "#D33B45", alignItems: "center", justifyContent: "center" },
+  signOutText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
 });

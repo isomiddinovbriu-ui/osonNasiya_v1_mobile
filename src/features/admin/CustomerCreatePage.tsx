@@ -50,6 +50,7 @@ type ErrorTarget =
   | "advance"
   | "paymentMethod"
   | "months"
+  | "paymentDay"
   | "description";
 type CreatedCustomer = Pick<
   Customer,
@@ -79,6 +80,7 @@ type Draft = {
   provider?: string;
   providerName?: string;
   termMonths: string;
+  paymentDay?: string;
   description: string;
 };
 const stepTitles = [
@@ -179,6 +181,8 @@ export default function CustomerCreatePage() {
   const [providerName, setProviderName] = useState("");
   const [paymentFieldError, setPaymentFieldError] = useState("");
   const [termMonths, setTermMonths] = useState("12");
+  const [paymentDay, setPaymentDay] = useState("");
+  const [paymentDayPickerOpen, setPaymentDayPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [regionFormOpen, setRegionFormOpen] = useState(false);
   const [newRegionName, setNewRegionName] = useState("");
@@ -208,6 +212,7 @@ export default function CustomerCreatePage() {
   const advanceRef = useRef<TextInput>(null);
   const paymentMethodRef = useRef<View>(null);
   const monthsRef = useRef<TextInput>(null);
+  const paymentDayRef = useRef<View>(null);
   const descriptionRef = useRef<TextInput>(null);
   const regionBlurTargetRef = useRef<View | null>(null);
 
@@ -367,6 +372,7 @@ export default function CustomerCreatePage() {
           setProvider(draft.provider ?? "");
           setProviderName(draft.providerName ?? "");
           setTermMonths(draft.termMonths ?? "12");
+          setPaymentDay(draft.paymentDay ?? "");
           setDescription(draft.description ?? "");
         } catch {
           /* Ignore an invalid old draft. */
@@ -404,6 +410,7 @@ export default function CustomerCreatePage() {
       provider,
       providerName,
       termMonths,
+      paymentDay,
       description,
     };
     const timer = setTimeout(() => {
@@ -432,6 +439,7 @@ export default function CustomerCreatePage() {
     provider,
     providerName,
     termMonths,
+    paymentDay,
     description,
   ]);
 
@@ -567,6 +575,15 @@ export default function CustomerCreatePage() {
     return () => subscription.remove();
   }, [confirmCreateOpen, saving]);
 
+  useEffect(() => {
+    if (!paymentDayPickerOpen) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setPaymentDayPickerOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [paymentDayPickerOpen]);
+
   function showFieldError(
     message: string,
     target: ErrorTarget,
@@ -604,6 +621,7 @@ export default function CustomerCreatePage() {
         advance: advanceRef,
         paymentMethod: paymentMethodRef,
         months: monthsRef,
+        paymentDay: paymentDayRef,
         description: descriptionRef,
       };
       const target = targets[focusRequest.target].current;
@@ -611,8 +629,9 @@ export default function CustomerCreatePage() {
         setFocusRequest(null);
         return;
       }
-      if (focusRequest.target === "paymentMethod") Keyboard.dismiss();
+      if (focusRequest.target === "paymentMethod" || focusRequest.target === "paymentDay") Keyboard.dismiss();
       else (target as TextInput).focus();
+      if (focusRequest.target === "paymentDay") setPaymentDayPickerOpen(true);
       scrollTimer = setTimeout(() => {
         target.measureInWindow((_x, targetY) => {
           viewportRef.current?.measureInWindow((_scrollX, scrollY) => {
@@ -720,6 +739,7 @@ export default function CustomerCreatePage() {
     const price = parseMoney(totalPrice);
     const advance = downPayment.trim() === "" ? 0 : parseMoney(downPayment);
     const months = parseMoney(termMonths);
+    const day = Number(paymentDay.trim());
     const latitude = parseCoordinate(lat, -90, 90);
     const longitude = parseCoordinate(long, -180, 180);
 
@@ -783,6 +803,10 @@ export default function CustomerCreatePage() {
       showFieldError("Nasiya muddatini 1–120 oy oralig'ida kiriting.", "months", 3);
       return;
     }
+    if (!/^\d{1,2}$/.test(paymentDay.trim()) || day < 1 || day > 31) {
+      showFieldError("To‘lov kunini 1–31 oralig‘ida kiriting.", "paymentDay", 3);
+      return;
+    }
     if (description.length > 1000) {
       showFieldError("Izoh 1000 belgidan oshmasligi kerak.", "description", 3);
       return;
@@ -818,6 +842,7 @@ export default function CustomerCreatePage() {
               ? { paymentMethod, ...paymentExtraFields(paymentMethod, cardNumber, provider, providerName) }
               : {}),
             termMonths: months,
+            paymentDay: day,
             description: description.trim(),
           }),
         },
@@ -863,6 +888,8 @@ export default function CustomerCreatePage() {
     setLong(coordinates.long);
     setTotalPrice("");
     setDownPayment("0");
+    setPaymentDay("");
+    setPaymentDayPickerOpen(false);
     setPaymentMethod(null);
     setCardNumber("");
     setProvider("");
@@ -1383,6 +1410,25 @@ export default function CustomerCreatePage() {
                             ? `${termMonths} oy`
                             : "kiritilmagan"}
                         </Text>
+                        <View ref={paymentDayRef}>
+                          <Text style={styles.label}>Har oylik to‘lov kuni *</Text>
+                          <Pressable
+                            style={[styles.paymentDayField, paymentDayPickerOpen && styles.paymentDayFieldOpen]}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              setPaymentDayPickerOpen((open) => !open);
+                              setFormError("");
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={paymentDay ? `Har oylik to‘lov kuni: ${paymentDay}` : "Har oylik to‘lov kunini tanlash"}
+                            accessibilityState={{ expanded: paymentDayPickerOpen }}
+                          >
+                            <Text style={[styles.paymentDayValue, !paymentDay && styles.paymentDayPlaceholder]}>
+                              {paymentDay ? `${paymentDay}-kun` : "Kunni tanlang"}
+                            </Text>
+                            <Text style={styles.paymentDayChevron}>{paymentDayPickerOpen ? "⌃" : "⌄"}</Text>
+                          </Pressable>
+                        </View>
                         {monthlyPayment !== null && (
                           <View style={styles.monthlyPreview}>
                             <Text style={styles.monthlyAmount}>
@@ -1451,6 +1497,62 @@ export default function CustomerCreatePage() {
           setLocationError("");
         }}
       />
+      {paymentDayPickerOpen && (
+        <View style={styles.regionModalOverlay} accessibilityViewIsModal>
+          <BlurView
+            blurTarget={regionBlurTargetRef}
+            blurMethod="dimezisBlurView"
+            intensity={75}
+            tint="light"
+            style={StyleSheet.absoluteFill}
+          />
+          <Pressable
+            style={styles.regionModalBackdrop}
+            onPress={() => setPaymentDayPickerOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="To‘lov kunini tanlashni yopish"
+          />
+          <View style={[styles.regionModalCard, styles.paymentDayModalCard]}>
+            <View style={styles.paymentDayModalHeader}>
+              <View style={styles.paymentDayModalHeading}>
+                <Text style={styles.regionModalTitle}>To‘lov kunini tanlang</Text>
+                <Text style={styles.regionModalHint}>Har oyning qaysi kuni to‘lanadi?</Text>
+              </View>
+              <Pressable style={styles.paymentDayClose} onPress={() => setPaymentDayPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Yopish">
+                <Text style={styles.paymentDayCloseText}>×</Text>
+              </Pressable>
+            </View>
+            <View style={styles.paymentDayCalendar}>
+              {Array.from({ length: 5 }, (_, row) => (
+                <View key={row} style={styles.paymentDayRow}>
+                  {Array.from({ length: 7 }, (_, column) => {
+                    const day = row * 7 + column + 1;
+                    if (day > 31) return <View key={column} style={styles.paymentDaySpacer} />;
+                    const selected = paymentDay === String(day);
+                    return (
+                      <Pressable
+                        key={day}
+                        style={[styles.paymentDayCell, selected && styles.paymentDayCellSelected]}
+                        onPress={() => {
+                          setPaymentDay(String(day));
+                          setPaymentDayPickerOpen(false);
+                          setFormError("");
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`${day}-kun`}
+                        accessibilityState={{ selected }}
+                      >
+                        <Text style={[styles.paymentDayCellText, selected && styles.paymentDayCellTextSelected]}>{day}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+            <Text style={styles.paymentDayHint}>31-kun tanlansa, qisqa oylarda oyning oxirgi kuni olinadi.</Text>
+          </View>
+        </View>
+      )}
       {regionFormOpen && (
         <KeyboardAvoidingView
           style={styles.regionModalOverlay}
@@ -1847,6 +1949,34 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: 12,
   },
+  paymentDayField: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: "#D7DFE8",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  paymentDayFieldOpen: { borderColor: "#1677D2" },
+  paymentDayValue: { color: "#172536", fontSize: 16, fontWeight: "600" },
+  paymentDayPlaceholder: { color: "#8A97A6", fontWeight: "400" },
+  paymentDayChevron: { color: "#1677D2", fontSize: 22, fontWeight: "700" },
+  paymentDayModalCard: { maxWidth: 360, gap: 16 },
+  paymentDayModalHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  paymentDayModalHeading: { flex: 1 },
+  paymentDayClose: { width: 40, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 20, backgroundColor: "#F3F6FA" },
+  paymentDayCloseText: { color: "#53647A", fontSize: 26, lineHeight: 30 },
+  paymentDayCalendar: { gap: 7 },
+  paymentDayRow: { flexDirection: "row", gap: 6 },
+  paymentDayCell: { flex: 1, minWidth: 0, minHeight: 42, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: "#F3F6FA" },
+  paymentDaySpacer: { flex: 1, minWidth: 0 },
+  paymentDayCellSelected: { backgroundColor: "#1677D2" },
+  paymentDayCellText: { color: "#34445A", fontSize: 15, fontWeight: "600" },
+  paymentDayCellTextSelected: { color: "#FFFFFF" },
+  paymentDayHint: { color: "#718198", fontSize: 12, lineHeight: 17, marginTop: 6 },
   monthlyPreview: {
     backgroundColor: "#EAF4FF",
     borderRadius: 16,

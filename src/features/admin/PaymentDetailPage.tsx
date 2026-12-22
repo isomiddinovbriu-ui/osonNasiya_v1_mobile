@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { formatDate, formatMoney, validPaymentMonth, type Customer, type CustomerPayment } from "./customers";
+import { formatContractDate, formatDate, formatMoney, validPaymentMonth, type Customer, type CustomerPayment } from "./customers";
 import LoadingMark from "./LoadingMark";
 import { formatMoneyWithUnits } from "./money";
 import { fullCardForLast4 } from "./paymentOptions";
@@ -335,6 +335,11 @@ export default function PaymentDetailPage() {
         </View>}
         {!!payment.provider && <Row label="Ilova" value={payment.providerName || payment.provider} />}
         {!!payment.forMonth && <Row label="Qaysi oy uchun" value={formatPaymentMonth(payment.forMonth)} />}
+        {!!payment.allocations?.length && payment.allocations.map((allocation) => <Row key={allocation.month} label={`${formatPaymentMonth(allocation.month)} qoplangan`} value={formatMoney(allocation.amount)} />)}
+        {!!payment.receivedByRole && <Row label="Qabul qilingan rol" value={payment.receivedByRole} />}
+        {payment.isLate && <Row label="Kechikib to‘langan" value={`${payment.daysLate ?? 0} kun`} />}
+        {payment.paidAfterContractEnd && <Row label="Shartnoma muddatidan keyin" value="Ha" />}
+        {!!payment.updatedAt && <Row label="Oxirgi tahrir" value={formatDate(payment.updatedAt)} />}
         {!!paymentCreatedAt && <Row label="To‘lov yaratilgan sana" value={formatDate(paymentCreatedAt)} />}
         <Row label="Qabul qilingan sana" value={formatDate(payment.paidAt)} />
         <Row label="Qabul qilgan" value={receiverName} />
@@ -351,6 +356,9 @@ export default function PaymentDetailPage() {
           <Row label="Sotilgan narx" value={formatMoney(customer.totalPrice)} />
           <Row label="Boshlang‘ich to‘lov" value={formatMoney(customer.downPayment)} />
           <Row label="Nasiya muddati" value={`${customer.termMonths} oy`} />
+          {customer.paymentDay != null && <Row label="Har oylik to‘lov kuni" value={`${customer.paymentDay}-kun`} />}
+          {!!customer.firstPaymentDate && <Row label="Birinchi to‘lov muddati" value={formatContractDate(customer.firstPaymentDate)} />}
+          {!!customer.contractEndDate && <Row label="Shartnoma oxiri" value={formatContractDate(customer.contractEndDate)} />}
           <Row label="Jami to‘langan" value={formatMoney(customer.totalPaid)} />
           <Row label="Hozirgi qolgan qarz" value={formatMoney(customer.remainingBalance)} />
           <Row label="Mijoz yozuvi yaratilgan sana" value={formatDate(customer.createdAt)} />

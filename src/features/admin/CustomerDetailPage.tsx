@@ -4,7 +4,7 @@ import { randomUUID } from "expo-crypto";
 import * as Linking from "expo-linking";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Keyboard,
@@ -21,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getCustomerProgress } from "./customerProgress";
 import {
+  formatContractDate,
   formatDate,
   formatMoney,
   validPaymentMonth,
@@ -82,37 +83,11 @@ const monthNames = [
   "Dekabr",
 ];
 const paymentStepTitles = [
-  "Oy va summa",
+  "Summa",
   "To‘lov usuli",
   "Tekshirish",
 ] as const;
-const paymentStepLabels = ["Oy/Summa", "Usul", "Tekshiruv"] as const;
-
-function currentPaymentMonth() {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function paymentMonths(createdAt: string) {
-  const created = new Date(createdAt);
-  const today = new Date();
-  const currentMonth = today.getFullYear() * 12 + today.getMonth();
-  const firstMonth = Number.isNaN(created.getTime())
-    ? currentMonth
-    : Math.min(created.getFullYear() * 12 + created.getMonth(), currentMonth);
-  const months = [
-    { value: currentPaymentMonth(), label: "Bu oy uchun to‘lov" },
-  ];
-  for (let index = firstMonth; index < currentMonth; index += 1) {
-    const year = Math.floor(index / 12);
-    const month = index % 12;
-    months.push({
-      value: `${year}-${String(month + 1).padStart(2, "0")}`,
-      label: `${monthNames[month]} ${year}`,
-    });
-  }
-  return months;
-}
+const paymentStepLabels = ["Summa", "Usul", "Tekshiruv"] as const;
 
 function formatPaymentMonth(value: string) {
   if (!validPaymentMonth(value)) return value;
@@ -198,7 +173,7 @@ export default function CustomerDetailPage({
   >({});
   const [voidPayment, setVoidPayment] = useState<CustomerPayment | null>(null);
   const [editPayment, setEditPayment] = useState<CustomerPayment | null>(null);
-  const voidNeedsApproval = !!voidPayment?.dailyPlanId && !isSuperAdmin;
+  const voidNeedsApproval = role === "yiguvchi" && !!voidPayment?.dailyPlanId;
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState("");
   const [voidSaving, setVoidSaving] = useState(false);
@@ -211,7 +186,6 @@ export default function CustomerDetailPage({
   const [providerName, setProviderName] = useState("");
   const [paymentToken, setPaymentToken] = useState<string | null>(null);
   const paymentOptions = usePaymentOptions(paymentToken);
-  const [forMonth, setForMonth] = useState(currentPaymentMonth);
   const [paymentError, setPaymentError] = useState("");
   const [paymentNotice, setPaymentNotice] = useState("");
   const [retryPayment, setRetryPayment] = useState(false);
@@ -242,19 +216,6 @@ export default function CustomerDetailPage({
       : null;
   const paymentDifference =
     amount && monthlyPayment !== null ? Number(amount) - monthlyPayment : null;
-  const availableMonths = useMemo(
-    () => (customer ? paymentMonths(customer.createdAt) : []),
-    [customer],
-  );
-  const monthRows = useMemo(
-    () =>
-      Array.from(
-        { length: Math.ceil(availableMonths.length / 3) },
-        (_, index) => availableMonths.slice(index * 3, index * 3 + 3),
-      ),
-    [availableMonths],
-  );
-
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [paymentStep]);
@@ -312,10 +273,6 @@ export default function CustomerDetailPage({
         );
         return;
       }
-      if (!validPaymentMonth(forMonth.trim())) {
-        setPaymentError("To‘lov oyini tanlang.");
-        return;
-      }
       Keyboard.dismiss();
       setFurthestPaymentStep((current) => Math.max(current, 2) as 2 | 3);
       setPaymentStep(2);
@@ -368,7 +325,7 @@ export default function CustomerDetailPage({
         router.replace("/");
         return;
       }
-      if (paymentsOnly) setPaymentToken(token);
+      setPaymentToken(token);
       const headers = { Authorization: `Bearer ${token}` };
       const [result, session] = await Promise.all([
         apiRequest<{ customer: Customer }>(`/customers/${mijoz_id}`, {
@@ -475,15 +432,9 @@ export default function CustomerDetailPage({
         setPaymentError(detailsError);
         return;
       }
-      const selectedMonth = forMonth.trim();
-      if (selectedMonth && !validPaymentMonth(selectedMonth)) {
-        setPaymentError("To‘lov oyini YYYY-MM shaklida kiriting.");
-        return;
-      }
       body = JSON.stringify({
         amount: paymentAmount,
         method,
-        ...(selectedMonth ? { forMonth: selectedMonth } : {}),
         ...paymentExtraFields(method!, cardNumber, provider, providerName),
       });
     }
@@ -521,7 +472,6 @@ export default function CustomerDetailPage({
       setCardNumber("");
       setProvider("");
       setProviderName("");
-      setForMonth(currentPaymentMonth());
       setPaymentStep(0);
       setFurthestPaymentStep(1);
       setCustomer(result.customer);
@@ -997,6 +947,12 @@ export default function CustomerDetailPage({
                         label="Nasiya muddati"
                         value={`${customer.termMonths} oy`}
                       />
+                      {customer.paymentDay != null && <Row label="Har oylik to‘lov kuni" value={`${customer.paymentDay}-kun`} />}
+                      {!!customer.firstPaymentDate && <Row label="Birinchi to‘lov muddati" value={formatContractDate(customer.firstPaymentDate)} />}
+                      {!!customer.contractEndDate && <Row label="Shartnoma oxiri" value={formatContractDate(customer.contractEndDate)} />}
+                      {customer.dueAmount != null && <Row label="Muddati kelgan qarz" value={formatMoney(customer.dueAmount)} />}
+                      {customer.isOverdue && <Row label="Kechikish" value={`${customer.daysOverdue ?? 0} kun`} />}
+                      {customer.isContractOverdue && <Row label="Shartnoma holati" value="Muddati o‘tgan" />}
                       {!!customer.description && (
                         <Row label="Izoh" value={customer.description} />
                       )}
@@ -1241,12 +1197,12 @@ export default function CustomerDetailPage({
                             </>
                           ) : (
                             <View style={styles.paymentActions}>
-                              {(isSuperAdmin || payment.receivedBy === currentUserId) && (
+                              {(role === "org_admin" || (role !== "super_admin" && payment.receivedBy === currentUserId)) && (
                                 <Pressable style={styles.editPaymentButton} onPress={(event) => { event.stopPropagation(); setEditPayment(payment); }} accessibilityRole="button">
                                   <Text style={styles.editPaymentText}>To‘lovni tahrirlash</Text>
                                 </Pressable>
                               )}
-                              {(isSuperAdmin || (role === "yiguvchi" && !!payment.dailyPlanId && (payment.receivedBy === currentUserId || ownedPlanIds.includes(payment.dailyPlanId)))) && (
+                              {(role === "org_admin" || role === "super_admin" || (role === "yiguvchi" && !!payment.dailyPlanId && (payment.receivedBy === currentUserId || ownedPlanIds.includes(payment.dailyPlanId)))) && (
                                 <Pressable
                                   style={styles.voidButton}
                                   disabled={voidRequests[payment.paymentId || payment.id] === "pending"}
@@ -1259,7 +1215,7 @@ export default function CustomerDetailPage({
                                   accessibilityRole="button"
                                 >
                                   <Text style={styles.voidButtonText}>
-                                    {voidRequests[payment.paymentId || payment.id] === "pending" ? "So‘rov ko‘rib chiqilmoqda" : payment.dailyPlanId && !isSuperAdmin ? "Bekor qilish so‘rovi" : "To‘lovni bekor qilish"}
+                                    {voidRequests[payment.paymentId || payment.id] === "pending" ? "So‘rov ko‘rib chiqilmoqda" : role === "yiguvchi" ? "Bekor qilish so‘rovi" : "To‘lovni bekor qilish"}
                                   </Text>
                                 </Pressable>
                               )}
@@ -1327,7 +1283,7 @@ export default function CustomerDetailPage({
                 <View style={styles.card}>
                   <Text style={styles.sectionTitle}>
                     {paymentStep === 1
-                      ? "Oy va summa"
+                      ? "Summa"
                       : paymentStep === 2
                         ? "Qanday to‘langan?"
                         : "To‘lovni tekshirish"}
@@ -1338,69 +1294,7 @@ export default function CustomerDetailPage({
                         Istalgan vaqtda, qolgan qarzgacha bo‘lgan summani
                         to‘lashingiz mumkin.
                       </Text>
-                      <Text style={styles.fieldLabel}>Qaysi oy uchun</Text>
-                      <View style={styles.monthOptions}>
-                        {monthRows.map((row, rowIndex) => (
-                          <View key={rowIndex} style={styles.monthRow}>
-                            {row.map((item) => (
-                              <Pressable
-                                key={item.value}
-                                style={[
-                                  styles.methodButton,
-                                  styles.monthChoice,
-                                  forMonth === item.value &&
-                                    styles.methodSelected,
-                                ]}
-                                onPress={() => {
-                                  setForMonth(item.value);
-                                  setPaymentError("");
-                                }}
-                                accessibilityRole="radio"
-                                accessibilityState={{
-                                  selected: forMonth === item.value,
-                                }}
-                              >
-                                {item.value === availableMonths[0]?.value ? (
-                                  <Text style={styles.monthLabel}>
-                                    Bu oy uchun to‘lov
-                                  </Text>
-                                ) : (
-                                  <>
-                                    <Text
-                                      style={styles.monthLabel}
-                                      numberOfLines={1}
-                                    >
-                                      {item.label.split(" ")[0]}
-                                    </Text>
-                                    <Text style={styles.monthYear}>
-                                      {item.value.slice(0, 4)}
-                                    </Text>
-                                  </>
-                                )}
-                              </Pressable>
-                            ))}
-                            {Array.from(
-                              { length: 3 - row.length },
-                              (_, index) => (
-                                <View
-                                  key={`empty-${index}`}
-                                  style={styles.monthChoice}
-                                />
-                              ),
-                            )}
-                          </View>
-                        ))}
-                      </View>
-                      <View style={styles.selectedMonth}>
-                        <Text style={styles.selectedMonthLabel}>
-                          Tanlangan oy
-                        </Text>
-                        <Text style={styles.selectedMonthValue}>
-                          {forMonth === availableMonths[0]?.value
-                            ? `Bu oy uchun to‘lov · ${formatPaymentMonth(forMonth)}`
-                            : formatPaymentMonth(forMonth)}
-                        </Text>
-                      </View>
+                      <Text style={styles.muted}>To‘lov eng eski yopilmagan oydan avtomatik qoplanadi.</Text>
                       <View style={styles.amountHeading}>
                         <Text style={[styles.fieldLabel, styles.amountLabel]}>
                           Summa (so‘m)
@@ -1524,10 +1418,6 @@ export default function CustomerDetailPage({
                           To‘lov tafsilotlari
                         </Text>
                         <Row label="Mijoz" value={customer.name} />
-                        <Row
-                          label="Qaysi oy uchun"
-                          value={formatPaymentMonth(forMonth)}
-                        />
                       </View>
                       <View style={styles.reviewMethod}>
                         {method === "cash" ? (
@@ -1634,7 +1524,6 @@ export default function CustomerDetailPage({
             <View style={styles.paymentConfirmDetails}>
               <Row label="Mijoz" value={customer.name} />
               <Row label="To‘lov summasi" value={formatMoney(parseMoney(amount) || 0)} />
-              <Row label="To‘lov oyi" value={formatPaymentMonth(forMonth)} />
             </View>
             <Text style={styles.paymentConfirmWarning}>
               Tasdiqlasangiz, to‘lov saqlanadi va qolgan qarz yangilanadi.
@@ -1685,7 +1574,6 @@ export default function CustomerDetailPage({
         customer={customer}
         payment={editPayment}
         token={paymentToken}
-        isSuperAdmin={isSuperAdmin}
         options={paymentOptions.options}
         onClose={() => setEditPayment(null)}
         onSaved={(updated) => { setCustomer(updated); setEditPayment(null); }}
