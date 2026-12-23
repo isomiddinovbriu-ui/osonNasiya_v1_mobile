@@ -620,7 +620,11 @@ export default function PaymentDetailPage() {
                 )}
                 {!!payment.forMonth && (
                   <Row
-                    label={payment.allocationMode === "selected_month" ? "Tanlangan boshlang‘ich oy" : "Avval belgilangan oy"}
+                    label={
+                      payment.allocationMode === "selected_month"
+                        ? "Tanlangan boshlang‘ich oy"
+                        : "Avval belgilangan oy"
+                    }
                     value={formatPaymentMonth(payment.forMonth)}
                   />
                 )}

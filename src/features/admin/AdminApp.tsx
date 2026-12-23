@@ -26,6 +26,8 @@ import AvatarImage from "./AvatarImage";
 import NotificationMenu, { type NotificationCategory } from "./NotificationMenu";
 import CatalogMenu from "./CatalogMenu";
 import DashboardStats from "./DashboardStats";
+import ProductCreatorStats from "./ProductCreatorStats";
+import SellerSales from "./SellerSalesSection";
 import CollectorOpenPlans from "./CollectorOpenPlans";
 import EmployeeModePicker from "./EmployeeModePicker";
 import FullScreenLoading from "./FullScreenLoading";
@@ -560,6 +562,12 @@ export default function App() {
     setError("");
   }
 
+  const expireCreatorSession = useCallback(async () => {
+    await deleteStoredToken();
+    setUser(null);
+    setError("Sessiya tugadi. Qayta kiring.");
+  }, []);
+
   async function signOut() {
     try {
       await logoutStoredSession();
@@ -655,6 +663,12 @@ export default function App() {
     const profileImage = avatarUri(user.avatarUrl, user.updatedAt);
     const avatarKey = profileImage;
     const homeActions: HomeAction[] = [
+      {
+        title: "Sotuvchilar bo‘yicha statistika",
+        shortTitle: "Sotuvchilar statistikasi",
+        href: "/sellers-statistics" as Href,
+        icon: { ios: "chart.pie.fill", android: "pie_chart", web: "pie_chart" } as const,
+      },
       ...(user.role === "org_admin"
         ? [
             {
@@ -1156,8 +1170,10 @@ export default function App() {
                 </Pressable>
               )}
               {user.role === "product_creator" && <CatalogMenu />}
+              {user.role === "product_creator" && <ProductCreatorStats key={user.id} refreshKey={dashboardRefreshKey} onSessionExpired={expireCreatorSession} />}
               {user.role === "yiguvchi" && <CollectorOpenPlans key={user.id} userId={user.id} refreshKey={dashboardRefreshKey} />}
-              {user.role !== "product_creator" && (
+              {user.role === "sotuvchi" && <SellerSales key={user.id} refreshKey={dashboardRefreshKey} onSessionExpired={expireCreatorSession} />}
+              {user.role !== "product_creator" && user.role !== "sotuvchi" && (
                 <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
               )}
             </ScrollView>
@@ -1184,15 +1200,16 @@ export default function App() {
                 {user.role !== "product_creator" && (
                   <Pressable
                     style={styles.homeDockItem}
-                    onPress={() =>
-                      homeScrollRef.current?.scrollTo({ y: 0, animated: true })
-                    }
+                    onPress={() => {
+                      if (user.role === "sotuvchi") router.push("/statistics");
+                      else homeScrollRef.current?.scrollTo({ y: 0, animated: true });
+                    }}
                     accessibilityRole="button"
-                    accessibilityLabel="Statistika, bosh sahifa"
-                    accessibilityState={{ selected: true }}
+                    accessibilityLabel={user.role === "sotuvchi" ? "Statistika" : "Statistika, bosh sahifa"}
+                    accessibilityState={{ selected: user.role !== "sotuvchi" }}
                   >
                     <View
-                      style={[styles.homeDockIcon, styles.homeDockIconSelected]}
+                      style={[styles.homeDockIcon, user.role !== "sotuvchi" && styles.homeDockIconSelected]}
                     >
                       <SymbolView
                         name={{
@@ -1200,14 +1217,14 @@ export default function App() {
                           android: "bar_chart",
                           web: "bar_chart",
                         }}
-                        tintColor="#FFFFFF"
+                        tintColor={user.role === "sotuvchi" ? "#1677D2" : "#FFFFFF"}
                         size={22}
                       />
                     </View>
                     <Text
                       style={[
                         styles.homeDockLabel,
-                        styles.homeDockLabelSelected,
+                        user.role !== "sotuvchi" && styles.homeDockLabelSelected,
                       ]}
                     >
                       Statistika
