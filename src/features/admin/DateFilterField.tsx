@@ -34,7 +34,7 @@ function monthsBefore(value: string, count: number) {
   return dateValue(year, month, Math.min(selected.day, lastDay));
 }
 
-export default function DateFilterField({ label, value, onChange, todayKey, modal = false, quickPresets = false, historicalPresets = false, longFormat = false }: { label: string; value: string; onChange: (value: string) => void; todayKey?: string; modal?: boolean; quickPresets?: boolean; historicalPresets?: boolean; longFormat?: boolean }) {
+export default function DateFilterField({ label, value, onChange, todayKey, modal = false, quickPresets = false, historicalPresets = false, longFormat = false, allowFuture = false }: { label: string; value: string; onChange: (value: string) => void; todayKey?: string; modal?: boolean; quickPresets?: boolean; historicalPresets?: boolean; longFormat?: boolean; allowFuture?: boolean }) {
   const now = new Date();
   const today = todayKey ?? dateValue(now.getFullYear(), now.getMonth(), now.getDate());
   const todayParts = parts(today)!;
@@ -50,8 +50,8 @@ export default function DateFilterField({ label, value, onChange, todayKey, moda
   const month = visibleMonth.getMonth();
   const leadingDays = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const nextMonthDisabled = new Date(year, month + 1, 1) > currentMonth;
-  const nextYearDisabled = new Date(year + 1, month, 1) > currentMonth;
+  const nextMonthDisabled = !allowFuture && new Date(year, month + 1, 1) > currentMonth;
+  const nextYearDisabled = !allowFuture && new Date(year + 1, month, 1) > currentMonth;
   const presets = [
     { label: "Kecha", date: daysBefore(today, 1) },
     { label: "1 hafta oldin", date: daysBefore(today, 7) },
@@ -66,7 +66,7 @@ export default function DateFilterField({ label, value, onChange, todayKey, moda
 
   function shiftMonth(delta: number) {
     const target = new Date(year, month + delta, 1);
-    if (target <= currentMonth) setVisibleMonth(target);
+    if (allowFuture || target <= currentMonth) setVisibleMonth(target);
   }
 
   function chooseToday() {
@@ -91,7 +91,7 @@ export default function DateFilterField({ label, value, onChange, todayKey, moda
         {Array.from({ length: daysInMonth }, (_, index) => {
           const day = index + 1;
           const active = selected?.year === year && selected.month === month && selected.day === day;
-          const future = dateValue(year, month, day) > today;
+          const future = !allowFuture && dateValue(year, month, day) > today;
           return <View key={day} style={styles.dayCell}>
             <Pressable style={[styles.dayButton, active && styles.selectedDay]} onPress={() => { onChange(dateValue(year, month, day)); setOpen(false); }} disabled={future} accessibilityRole="button" accessibilityLabel={`${day} ${months[month]} ${year}`} accessibilityState={{ selected: active, disabled: future }}>
               <Text style={[styles.dayText, active && styles.selectedDayText, future && styles.futureDayText]}>{day}</Text>
@@ -111,7 +111,7 @@ export default function DateFilterField({ label, value, onChange, todayKey, moda
       const current = parts(value);
       if (current) {
         const selectedMonth = new Date(current.year, current.month, 1);
-        setVisibleMonth(selectedMonth > currentMonth ? currentMonth : selectedMonth);
+        setVisibleMonth(!allowFuture && selectedMonth > currentMonth ? currentMonth : selectedMonth);
       }
     } setOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}, ${value ? displayValue : "sana tanlanmagan"}`}>
       <Text style={[styles.fieldText, !value && styles.placeholder]}>{displayValue}</Text>

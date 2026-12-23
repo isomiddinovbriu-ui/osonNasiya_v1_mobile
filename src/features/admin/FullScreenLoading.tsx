@@ -50,7 +50,7 @@ export default function FullScreenLoading({ active, message, children, confirmat
   </View>;
 }
 
-function SuccessToast({ toast, onDismiss }: { toast: SuccessToastData; onDismiss?: (id: number) => void }) {
+export function SuccessToast({ toast, onDismiss }: { toast: SuccessToastData; onDismiss?: (id: number) => void }) {
   const [progress] = useState(() => new Animated.Value(0));
   const insets = useSafeAreaInsets();
 

@@ -23,11 +23,11 @@ import type { DeleteConfirmation } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import { formatMoneyDigits, formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
+import useGroupProducts from "./useGroupProducts";
 
 type Category = {
   id: string;
   name: string;
-  parentId: string | null;
   createdAt: string;
 };
 type Product = {
@@ -49,15 +49,12 @@ type Props = {
   onBusyChange: (busy: boolean, message?: string) => void;
   onSuccess: (message: string) => void;
   onRequestDelete: (confirmation: DeleteConfirmation) => void;
-  mode: "groups" | "sections" | "products";
+  mode: "groups" | "products";
   initialGroupId?: string | null;
-  initialSectionId?: string | null;
   createCategoryRequest?: number;
   refreshRequest?: number;
   onRefreshComplete?: () => void;
   groupSearch: string;
-  sectionSearch: string;
-  onSectionSearchChange: (value: string) => void;
 };
 
 function newestCategory(items: Category[]) {
@@ -105,13 +102,10 @@ export default function CatalogManagement({
   onRequestDelete,
   mode,
   initialGroupId = null,
-  initialSectionId = null,
   createCategoryRequest = 0,
   refreshRequest = 0,
   onRefreshComplete,
   groupSearch,
-  sectionSearch,
-  onSectionSearchChange,
 }: Props) {
   const categoryNameInputRef = useRef<TextInput>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -119,13 +113,11 @@ export default function CatalogManagement({
   const [preferredGroupId, setPreferredGroupId] = useState<string | null>(
     initialGroupId,
   );
-  const [preferredSectionId, setPreferredSectionId] = useState<string | null>(
-    initialSectionId,
-  );
   const [formOpen, setFormOpen] = useState(false);
   const [categoryName, setCategoryName] = useState("");
   const [productName, setProductName] = useState("");
   const [productTitle, setProductTitle] = useState("");
+  const [productGroupId, setProductGroupId] = useState<string | null>(null);
   const [originalPrice, setOriginalPrice] = useState("");
   const [minSellingPrice, setMinSellingPrice] = useState("");
   const [confirmLowPrice, setConfirmLowPrice] = useState(false);
@@ -152,17 +144,10 @@ export default function CatalogManagement({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pickerType, setPickerType] = useState<"group" | "section" | null>(
+  const [pickerType, setPickerType] = useState<"group" | null>(
     null,
   );
   const [pickerSearch, setPickerSearch] = useState("");
-  const [sectionSearchResult, setSectionSearchResult] = useState<{
-    groupId: string;
-    query: string;
-    source: Category[];
-    items: Category[];
-    error: string;
-  } | null>(null);
   const [groupSearchResult, setGroupSearchResult] = useState<{
     query: string;
     source: Category[];
@@ -222,7 +207,7 @@ export default function CatalogManagement({
 
   useEffect(() => {
     if (
-      (mode !== "groups" && mode !== "sections") ||
+      mode !== "groups" ||
       createCategoryRequest === 0
     )
       return;
@@ -283,7 +268,7 @@ export default function CatalogManagement({
     }
   }
 
-  const groups = categories.filter((category) => category.parentId === null);
+  const groups = categories;
   const groupSearchQuery = groupSearch.trim();
   const matchingGroupSearch =
     groupSearchResult?.query === groupSearchQuery &&
@@ -305,7 +290,7 @@ export default function CatalogManagement({
     let active = true;
     const timer = setTimeout(() => {
       void apiRequest<{ categories: Category[] }>(
-        `/product-categories?parentId=null&search=${encodeURIComponent(groupSearchQuery)}`,
+        `/product-categories?search=${encodeURIComponent(groupSearchQuery)}`,
         { headers: { Authorization: `Bearer ${token}` } },
       )
         .then((result) => {
@@ -339,16 +324,7 @@ export default function CatalogManagement({
       clearTimeout(timer);
     };
   }, [mode, groupSearchQuery, categories, token, onSessionExpired]);
-  const sectionCountByGroup = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const category of categories) {
-      if (category.parentId) {
-        counts.set(category.parentId, (counts.get(category.parentId) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [categories]);
-  const productCountBySection = useMemo(() => {
+  const productCountByGroup = useMemo(() => {
     const counts = new Map<string, number>();
     for (const product of products) {
       counts.set(product.categoryId, (counts.get(product.categoryId) ?? 0) + 1);
@@ -359,79 +335,11 @@ export default function CatalogManagement({
     groups.find((category) => category.id === preferredGroupId)?.id ??
     newestCategory(groups)?.id ??
     null;
-  const sections = categories.filter(
-    (category) => category.parentId === groupId,
-  );
-  const sectionSearchQuery = sectionSearch.trim();
-  const matchingSectionSearch =
-    sectionSearchResult?.groupId === groupId &&
-    sectionSearchResult.query === sectionSearchQuery &&
-    sectionSearchResult.source === categories;
-  const searchedSections = sectionSearchQuery
-    ? matchingSectionSearch
-      ? (sectionSearchResult?.items ?? [])
-      : []
-    : sections;
-  const searchingSections =
-    mode === "sections" &&
-    !!groupId &&
-    !!sectionSearchQuery &&
-    !matchingSectionSearch;
-  const sectionSearchError =
-    sectionSearchQuery && matchingSectionSearch
-      ? (sectionSearchResult?.error ?? "")
-      : "";
-
-  useEffect(() => {
-    if (mode !== "sections" || !groupId || !sectionSearchQuery) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      void apiRequest<{ categories: Category[] }>(
-        `/product-categories?parentId=${encodeURIComponent(groupId)}&search=${encodeURIComponent(sectionSearchQuery)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      )
-        .then((result) => {
-          if (active)
-            setSectionSearchResult({
-              groupId,
-              query: sectionSearchQuery,
-              source: categories,
-              items: result.categories,
-              error: "",
-            });
-        })
-        .catch(async (cause: unknown) => {
-          if (!active) return;
-          if (cause instanceof ApiError && cause.status === 401) {
-            await onSessionExpired();
-          } else {
-            setSectionSearchResult({
-              groupId,
-              query: sectionSearchQuery,
-              source: categories,
-              items: [],
-              error:
-                cause instanceof Error
-                  ? cause.message
-                  : "Qidiruvni bajarib bo'lmadi.",
-            });
-          }
-        });
-    }, 350);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [mode, groupId, sectionSearchQuery, categories, token, onSessionExpired]);
-  const sectionId =
-    sections.find((category) => category.id === preferredSectionId)?.id ??
-    newestCategory(sections)?.id ??
-    null;
-  const visibleProducts = products.filter(
-    (product) => product.categoryId === sectionId,
-  );
+  const groupProducts = useGroupProducts<Product>(token, mode === "products" ? groupId : null, products, onSessionExpired);
+  const visibleProducts = groupProducts.products;
 
   function clearProductForm() {
+    setProductGroupId(null);
     setProductName("");
     setProductTitle("");
     setOriginalPrice("");
@@ -452,6 +360,7 @@ export default function CatalogManagement({
     closeProductDetail();
     setConfirmLowPrice(false);
     setEditingProduct(product.id);
+    setProductGroupId(product.categoryId);
     setProductName(product.name);
     setProductTitle(product.title);
     setOriginalPrice(product.originalPrice?.toString() ?? "");
@@ -480,8 +389,6 @@ export default function CatalogManagement({
 
   function selectGroup(id: string | null) {
     setPreferredGroupId(id);
-    onSectionSearchChange("");
-    setPreferredSectionId(null);
     setFormOpen(false);
     setEditingCategory(null);
     setEditingProduct(null);
@@ -495,25 +402,10 @@ export default function CatalogManagement({
     setPickerSearch("");
   }
 
-  function selectSection(id: string | null) {
-    setPreferredSectionId(id);
-    setEditingCategory(null);
-    setEditingProduct(null);
-    setCategoryName("");
-    clearProductForm();
-    setError("");
-    setFormOpen(false);
-  }
-
   function saveCategory() {
     const name = categoryName.trim();
     if (!name || name.length > 100) {
       setError("Nom 1–100 belgi bo'lishi kerak.");
-      return;
-    }
-    const parentId = mode === "groups" ? null : groupId;
-    if (mode === "sections" && !parentId) {
-      setError("Avval guruhni tanlang.");
       return;
     }
     void run(
@@ -538,38 +430,30 @@ export default function CatalogManagement({
             {
               method: "POST",
               headers,
-              body: JSON.stringify({ name, parentId }),
+              body: JSON.stringify({ name }),
             },
           );
           setCategories((items) => [...items, result.category]);
-          if (parentId) {
-            setPreferredSectionId(result.category.id);
-          } else {
-            setPreferredGroupId(result.category.id);
-            setPreferredSectionId(null);
-          }
+          setPreferredGroupId(result.category.id);
         }
         setCategoryName("");
         setEditingCategory(null);
         setFormOpen(false);
       },
-      editingCategory
-        ? "O'zgarish saqlandi."
-        : parentId
-          ? "Bo'lim yaratildi."
-          : "Guruh yaratildi.",
+      editingCategory ? "O'zgarish saqlandi." : "Guruh yaratildi.",
       mode !== "products",
     );
   }
 
   function saveProduct(lowPriceConfirmed = false) {
+    const targetGroupId = productGroupId ?? groupId;
     const name = productName.trim();
     const title = productTitle.trim();
     const original = parsePrice(originalPrice);
     const minimum = parsePrice(minSellingPrice);
     const warranty = warrantyPeriod.trim();
     if (
-      !sectionId ||
+      !targetGroupId ||
       !name ||
       name.length > 100 ||
       !title ||
@@ -605,7 +489,7 @@ export default function CatalogManagement({
             body: JSON.stringify({
               name,
               title,
-              categoryId: sectionId,
+              categoryId: targetGroupId,
               originalPrice: original,
               minSellingPrice: minimum,
               warrantyPeriod: warranty,
@@ -683,7 +567,6 @@ export default function CatalogManagement({
         );
         if (kind === "category") {
           setCategories((items) => items.filter((item) => item.id !== id));
-          if (id === sectionId) selectSection(null);
           if (id === groupId) selectGroup(null);
         } else {
           setProducts((items) => items.filter((item) => item.id !== id));
@@ -796,7 +679,7 @@ export default function CatalogManagement({
 
   function confirmDeleteCategory(item: Category, relatedCount: number) {
     onRequestDelete({
-      message: `${item.parentId === null ? "Guruhni" : "Bo'limni"} o'chirishni tasdiqlaysizmi?`,
+      message: "Guruhni o'chirishni tasdiqlaysizmi?",
       subject: item.name,
       detail:
         relatedCount > 0
@@ -808,21 +691,8 @@ export default function CatalogManagement({
   }
 
   function categoryRow(item: Category) {
-    const isGroup = item.parentId === null;
-    const relatedCount = isGroup
-      ? (sectionCountByGroup.get(item.id) ?? 0)
-      : products.filter((product) => product.categoryId === item.id).length;
-
-    const openChildren = () =>
-      isGroup
-        ? router.push({
-            pathname: "/catalog/sections",
-            params: { groupId: item.id },
-          })
-        : router.push({
-            pathname: "/catalog/products",
-            params: { groupId: item.parentId ?? "", sectionId: item.id },
-          });
+    const relatedCount = productCountByGroup.get(item.id) ?? 0;
+    const openChildren = () => router.push({ pathname: "/catalog/products", params: { groupId: item.id } });
 
     return (
       <View key={item.id} style={styles.itemCard}>
@@ -830,17 +700,15 @@ export default function CatalogManagement({
           onPress={openChildren}
           accessibilityRole="button"
           accessibilityLabel={
-            isGroup
-              ? `${item.name} guruhining bo'limlari`
-              : `${item.name} bo'limining mahsulotlari`
+            `${item.name} guruhining mahsulotlari`
           }
         >
-          <Text style={styles.itemType}>{isGroup ? "GURUH" : "BO'LIM"}</Text>
+          <Text style={styles.itemType}>GURUH</Text>
           <Text style={styles.itemName} numberOfLines={2}>
             {item.name}
           </Text>
           <Text style={styles.hint}>
-            {relatedCount} ta {isGroup ? "bo'lim" : "mahsulot"}
+            {relatedCount} ta mahsulot
           </Text>
         </Pressable>
         <View style={styles.categoryActionRow}>
@@ -867,9 +735,7 @@ export default function CatalogManagement({
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel={
-              isGroup
-                ? `${item.name} guruhining bo'limlarini boshqarish`
-                : `${item.name} bo'limining mahsulotlarini boshqarish`
+              `${item.name} guruhining mahsulotlarini boshqarish`
             }
           >
             <SymbolView
@@ -882,7 +748,7 @@ export default function CatalogManagement({
               tintColor="#FFFFFF"
             />
             <Text style={styles.manageButtonText}>
-              {isGroup ? "Bo'limlar" : "Mahsulotlar"}
+              Mahsulotlar
             </Text>
           </Pressable>
           <Pressable
@@ -908,20 +774,17 @@ export default function CatalogManagement({
   }
 
   const selectedGroup = groups.find((item) => item.id === groupId);
-  const selectedSection = sections.find((item) => item.id === sectionId);
-  const categoryItems = mode === "groups" ? searchedGroups : searchedSections;
-  const searchingCategories =
-    mode === "groups" ? searchingGroups : searchingSections;
-  const categorySearchError =
-    mode === "groups" ? groupSearchError : sectionSearchError;
+  const categoryItems = searchedGroups;
+  const searchingCategories = searchingGroups;
+  const categorySearchError = groupSearchError;
   const pickerQuery = pickerSearch.trim().toLocaleLowerCase("uz-UZ");
-  const pickerItems = pickerType === "section" ? sections : groups;
+  const pickerItems = groups;
   const filteredPickerItems = pickerQuery
     ? pickerItems.filter((item) =>
         item.name.toLocaleLowerCase("uz-UZ").includes(pickerQuery),
       )
     : pickerItems;
-  const selectedPickerId = pickerType === "section" ? sectionId : groupId;
+  const selectedPickerId = groupId;
 
   return (
     <View>
@@ -929,9 +792,7 @@ export default function CatalogManagement({
         <View style={[styles.card, styles.sectionSelector]}>
           <View style={styles.heading}>
             <Text style={styles.title}>
-              {mode === "sections"
-                ? "Guruhni tanlang"
-                : "Guruh va bo'limni tanlang"}
+              Guruhni tanlang
             </Text>
             {mode === "products" && (
               <Pressable
@@ -967,6 +828,7 @@ export default function CatalogManagement({
               {error}
             </Text>
           )}
+          {!!groupProducts.error && <View><Text style={styles.error}>{groupProducts.error}</Text><Action title="Qayta yuklash" onPress={groupProducts.reload} secondary /></View>}
           <>
             {mode === "products" && <Text style={styles.label}>Guruh</Text>}
             <Pressable
@@ -988,7 +850,7 @@ export default function CatalogManagement({
                   {selectedGroup?.name ?? "Guruh tanlang"}
                 </Text>
                 <Text style={styles.groupPickerCount}>
-                  Jami {sections.length} ta bo&apos;lim
+                  Jami {visibleProducts.length} ta mahsulot
                 </Text>
               </View>
               <SymbolView
@@ -1009,55 +871,6 @@ export default function CatalogManagement({
                   onPress={() => router.push("/catalog/groups")}
                   secondary
                 />
-              </>
-            )}
-            {mode === "products" && !!groupId && (
-              <>
-                <Text style={styles.label}>Bo‘lim</Text>
-                <Pressable
-                  style={[
-                    styles.groupPickerTrigger,
-                    styles.productPickerTrigger,
-                    (loading || sections.length === 0) && styles.disabled,
-                  ]}
-                  onPress={() => {
-                    setPickerSearch("");
-                    setPickerType("section");
-                  }}
-                  disabled={loading || sections.length === 0}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Bo'limni tanlash. Hozir: ${selectedSection?.name ?? "tanlanmagan"}`}
-                >
-                  <View style={styles.groupPickerTriggerText}>
-                    <Text style={styles.groupPickerName} numberOfLines={1}>
-                      {selectedSection?.name ?? "Bo'lim tanlang"}
-                    </Text>
-                    <Text style={styles.groupPickerCount}>
-                      Jami {visibleProducts.length} ta mahsulot
-                    </Text>
-                  </View>
-                  <SymbolView
-                    name={{
-                      ios: "chevron.down",
-                      android: "keyboard_arrow_down",
-                      web: "keyboard_arrow_down",
-                    }}
-                    size={20}
-                    tintColor="#1677D2"
-                  />
-                </Pressable>
-                {!loading && sections.length === 0 && (
-                  <Action
-                    title="Bu guruhga bo'lim yaratish  →"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/catalog/sections",
-                        params: { groupId },
-                      })
-                    }
-                    secondary
-                  />
-                )}
               </>
             )}
           </>
@@ -1084,9 +897,7 @@ export default function CatalogManagement({
             <View style={styles.groupPickerSheet}>
               <View style={styles.groupPickerHeading}>
                 <Text style={styles.title}>
-                  {pickerType === "section"
-                    ? "Bo'limni tanlang"
-                    : "Guruhni tanlang"}
+                  Guruhni tanlang
                 </Text>
                 <Pressable
                   style={styles.groupPickerClose}
@@ -1116,16 +927,12 @@ export default function CatalogManagement({
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
                   placeholder={
-                    pickerType === "section"
-                      ? "Bo'lim nomini qidiring"
-                      : "Guruh nomini qidiring"
+                    "Guruh nomini qidiring"
                   }
                   placeholderTextColor="#8A98A8"
                   autoCorrect={false}
                   accessibilityLabel={
-                    pickerType === "section"
-                      ? "Bo'lim nomi bo'yicha qidirish"
-                      : "Guruh nomi bo'yicha qidirish"
+                    "Guruh nomi bo'yicha qidirish"
                   }
                 />
               </View>
@@ -1134,16 +941,13 @@ export default function CatalogManagement({
                 keyExtractor={(item) => item.id}
                 extraData={[
                   selectedPickerId,
-                  sectionCountByGroup,
-                  productCountBySection,
+                  productCountByGroup,
                 ]}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.groupPickerList}
                 ListEmptyComponent={
                   <Text style={styles.groupPickerEmpty}>
-                    {pickerType === "section"
-                      ? "Bo'lim topilmadi."
-                      : "Guruh topilmadi."}
+                    Guruh topilmadi.
                   </Text>
                 }
                 renderItem={({ item }) => (
@@ -1154,8 +958,6 @@ export default function CatalogManagement({
                         styles.groupPickerItemSelected,
                     ]}
                     onPress={() => {
-                      if (pickerType === "section" && item.id !== sectionId)
-                        selectSection(item.id);
                       if (pickerType === "group" && item.id !== groupId)
                         selectGroup(item.id);
                       closePicker();
@@ -1183,9 +985,7 @@ export default function CatalogManagement({
                       ]}
                       numberOfLines={1}
                     >
-                      {pickerType === "section"
-                        ? `${productCountBySection.get(item.id) ?? 0} ta mahsulot`
-                        : `${sectionCountByGroup.get(item.id) ?? 0} ta bo'lim`}
+                      {`${productCountByGroup.get(item.id) ?? 0} ta mahsulot`}
                     </Text>
                     {item.id === selectedPickerId && (
                       <SymbolView
@@ -1206,7 +1006,7 @@ export default function CatalogManagement({
         </Modal>
       )}
 
-      {(mode === "groups" || mode === "sections") && (
+      {(mode === "groups") && (
         <Modal
           visible={formOpen}
           transparent
@@ -1237,24 +1037,16 @@ export default function CatalogManagement({
                 style={styles.modalBack}
               >
                 <Text style={styles.modalBackText}>
-                  ‹ {mode === "groups" ? "Guruhlarga" : "Bo'limlarga"} qaytish
+                  ‹ Guruhlarga qaytish
                 </Text>
               </Pressable>
               <Text style={styles.title}>
-                {editingCategory
-                  ? mode === "groups"
-                    ? "Guruh nomini o'zgartirish"
-                    : "Bo'lim nomini o'zgartirish"
-                  : mode === "groups"
-                    ? "Yangi guruh"
-                    : "Yangi bo'lim"}
+                {editingCategory ? "Guruh nomini o'zgartirish" : "Yangi guruh"}
               </Text>
               <Text style={styles.hint}>
                 {editingCategory
                   ? "Yangi nomni kiriting."
-                  : mode === "groups"
-                    ? "Masalan: Maishiy texnika"
-                    : `Guruh: ${selectedGroup?.name ?? "Tanlanmagan"}`}
+                  : "Masalan: Maishiy texnika"}
               </Text>
               {!!error && (
                 <Text style={styles.error} accessibilityRole="alert">
@@ -1264,9 +1056,7 @@ export default function CatalogManagement({
               <Text style={styles.label}>
                 {editingCategory
                   ? "Yangi nom"
-                  : mode === "groups"
-                    ? "Guruh nomi"
-                    : "Bo'lim nomi"}
+                  : "Guruh nomi"}
               </Text>
               <TextInput
                 ref={categoryNameInputRef}
@@ -1282,9 +1072,7 @@ export default function CatalogManagement({
                 title={
                   editingCategory
                     ? "O'zgarishni saqlash"
-                    : mode === "groups"
-                      ? "Guruhni yaratish"
-                      : "Bo'limni yaratish"
+                    : "Guruhni yaratish"
                 }
                 onPress={saveCategory}
                 disabled={busy}
@@ -1300,11 +1088,11 @@ export default function CatalogManagement({
         </Modal>
       )}
 
-      {(mode === "groups" || (mode === "sections" && !!selectedGroup)) && (
+      {(mode === "groups") && (
         <View style={styles.list}>
           <View style={[styles.heading, styles.listHeading]}>
             <Text style={[styles.listTitle, styles.listTitleInRow]}>
-              {mode === "groups" ? "Mavjud guruhlar" : "Mavjud bo'limlar"} ·{" "}
+              Mavjud guruhlar ·{" "}
               {searchingCategories ? "..." : categoryItems.length}
             </Text>
             <Pressable
@@ -1316,9 +1104,7 @@ export default function CatalogManagement({
               disabled={loading || busy}
               accessibilityRole="button"
               accessibilityLabel={
-                mode === "groups"
-                  ? "Guruhlar ro'yxatini yangilash"
-                  : "Bo'limlar ro'yxatini yangilash"
+                "Guruhlar ro'yxatini yangilash"
               }
             >
               <SymbolView
@@ -1356,26 +1142,20 @@ export default function CatalogManagement({
             !categorySearchError &&
             categoryItems.length === 0 && (
               <Text style={styles.hint_red}>
-                {mode === "groups"
-                  ? groupSearchQuery
-                    ? "Mos guruh topilmadi."
-                    : "Hali guruh yo'q. Yuqoridagi tugma orqali birinchisini yarating."
-                  : sectionSearchQuery
-                    ? "Mos bo'lim topilmadi."
-                    : "Bu guruhda bo'lim yo'q. Yuqoridagi tugma orqali yarating."}
+                {groupSearchQuery ? "Mos guruh topilmadi." : "Hali guruh yo'q. Yuqoridagi tugma orqali birinchisini yarating."}
               </Text>
             )}
           {categoryItems.map(categoryRow)}
         </View>
       )}
 
-      {mode === "products" && !!selectedSection && (
+      {mode === "products" && !!selectedGroup && (
         <View style={styles.card}>
           <Text style={styles.title}>
-            “{selectedSection.name}” mahsulotlari
+            “{selectedGroup.name}” mahsulotlari
           </Text>
           <Text style={styles.hint}>
-            Yangi mahsulot shu bo‘limga qo‘shiladi.
+            Yangi mahsulot shu guruhga qo‘shiladi.
           </Text>
           <Action
             title="+ Yangi mahsulot qo'shish"
@@ -1385,12 +1165,12 @@ export default function CatalogManagement({
               clearProductForm();
               setError("");
             }}
-            disabled={busy}
+            disabled={busy || groupProducts.loading || !!groupProducts.error}
           />
         </View>
       )}
 
-      {mode === "products" && !!selectedSection && (
+      {mode === "products" && !!selectedGroup && (
         <Modal
           visible={
             formOpen || viewingProductId !== null || previewImage !== null
@@ -1439,14 +1219,20 @@ export default function CatalogManagement({
                   </Text>
                   <Text style={styles.hint}>
                     {editingProduct
-                      ? `${selectedSection.name} bo‘limidagi mahsulot`
-                      : `“${selectedSection.name}” bo‘limiga qo‘shiladi.`}
+                      ? `${groups.find(group => group.id === productGroupId)?.name ?? selectedGroup.name} guruhidagi mahsulot`
+                      : `“${selectedGroup.name}” guruhiga qo‘shiladi.`}
                   </Text>
                   {!!error && (
                     <Text style={styles.error} accessibilityRole="alert">
                       {error}
                     </Text>
                   )}
+                  {editingProduct && <>
+                    <Text style={styles.label}>Guruh</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                      {groups.map(group => <Pressable key={group.id} disabled={busy} style={[styles.editGroupChoice, productGroupId === group.id && styles.editGroupChoiceSelected]} onPress={() => setProductGroupId(group.id)} accessibilityRole="radio" accessibilityState={{ selected: productGroupId === group.id }}><Text style={styles.editGroupChoiceText}>{group.name}</Text></Pressable>)}
+                    </ScrollView>
+                  </>}
                   <Text style={styles.label}>Mahsulot nomi</Text>
                   <TextInput
                     style={styles.input}
@@ -1752,13 +1538,14 @@ export default function CatalogManagement({
         </Modal>
       )}
 
-      {mode === "products" && !!selectedSection && (
+      {mode === "products" && !!selectedGroup && (
         <View style={styles.list}>
           <Text style={styles.listTitle}>
             Mavjud mahsulotlar · {visibleProducts.length}
           </Text>
-          {!loading && visibleProducts.length === 0 && (
-            <Text style={styles.hint}>Bu bo‘limda hali mahsulot yo‘q.</Text>
+          {groupProducts.loading && <Text style={styles.hint}>Mahsulotlar yuklanmoqda...</Text>}
+          {!loading && !groupProducts.loading && !groupProducts.error && visibleProducts.length === 0 && (
+            <Text style={styles.hint}>Bu guruhda hali mahsulot yo‘q.</Text>
           )}
           {visibleProducts.map((product) => {
             return (
@@ -2011,6 +1798,9 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  editGroupChoice: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#D7DFE8" },
+  editGroupChoiceSelected: { backgroundColor: "#EAF4FF", borderColor: "#1677D2" },
+  editGroupChoiceText: { color: "#34465A", fontSize: 14, fontWeight: "600" },
   groupModalOverlay: {
     flex: 1,
     justifyContent: "center",

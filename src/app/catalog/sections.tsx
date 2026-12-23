@@ -1,5 +1,5 @@
-import CatalogPage from "@/features/admin/CatalogPage";
+import { Redirect } from "expo-router";
 
 export default function SectionsPage() {
-  return <CatalogPage mode="sections" />;
+  return <Redirect href="/catalog/groups" />;
 }

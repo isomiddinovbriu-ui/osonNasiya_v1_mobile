@@ -7,6 +7,8 @@ export type CustomerPayment = {
   assignmentWarning?: "closed_by_admin" | "closed_by_day_end" | null;
   assignmentClosure?: { closedAt: string | null; closedBy: string | null } | null;
   allocations?: { month: string; amount: number }[];
+  allocationMode?: "manual" | "selected_month" | "legacy" | null;
+  overflowDirection?: "forward" | "backward" | null;
   type: "initial" | "installment";
   amount: number;
   remainingBalanceAfter: number | null;
@@ -44,7 +46,6 @@ export type Customer = {
   assignedTo: string | null;
   productName: string;
   groupId: string | null;
-  sectionId: string | null;
   productId: string | null;
   regionId: string;
   lat: number | null;
@@ -64,7 +65,7 @@ export type Customer = {
   description?: string;
   payments: CustomerPayment[];
   createdBy: string;
-  createdByRole: "super_admin" | "org_admin" | "sotuvchi" | "yiguvchi";
+  createdByRole: "super_admin" | "org_admin" | "employee" | "product_creator" | "sotuvchi" | "yiguvchi";
   createdAt: string;
 };
 
@@ -98,8 +99,15 @@ export function validPaymentMonth(value: string) {
   return /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(value);
 }
 
+export function formatPaymentMonthLabel(value: string) {
+  if (!validPaymentMonth(value)) return value;
+  const month = monthNames[Number(value.slice(5, 7)) - 1];
+  return `${month[0].toUpperCase()}${month.slice(1)} ${value.slice(0, 4)}`;
+}
+
 export function formatContractDate(value: string | null | undefined) {
   if (!value) return "—";
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : value;
+  const month = match ? monthNames[Number(match[2]) - 1] : undefined;
+  return match && month ? `${Number(match[3])} ${month} ${match[1]} yil` : value;
 }

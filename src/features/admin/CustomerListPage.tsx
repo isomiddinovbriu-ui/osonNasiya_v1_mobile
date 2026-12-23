@@ -42,7 +42,6 @@ const filterFields = [
   { key: "mijoz_idMax", label: "Mijoz raqami: gacha", keyboard: "number-pad" },
   { key: "regionId", label: "Hudud ID", keyboard: "default" },
   { key: "groupId", label: "Guruh ID", keyboard: "default" },
-  { key: "sectionId", label: "Bo'lim ID", keyboard: "default" },
   { key: "productId", label: "Mahsulot ID", keyboard: "default" },
   { key: "createdBy", label: "Yaratgan xodim ID", keyboard: "default" },
   { key: "name", label: "Mijoz ismi", keyboard: "default" },
@@ -136,7 +135,7 @@ const filterGroups: {
   {
     id: "catalog",
     title: "Mahsulot va hudud",
-    fields: ["productName", "regionId", "groupId", "sectionId", "productId"],
+    fields: ["productName", "regionId", "groupId", "productId"],
   },
   {
     id: "sale",
@@ -669,7 +668,6 @@ export default function CustomerListPage() {
                             values={{
                               regionId: draft.regionId,
                               groupId: draft.groupId,
-                              sectionId: draft.sectionId,
                               productId: draft.productId,
                             }}
                             onChange={updateCatalog}

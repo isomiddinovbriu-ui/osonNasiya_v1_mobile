@@ -8,11 +8,6 @@ const links = [
     href: "/catalog/groups",
   },
   {
-    title: "Bo‘limlar",
-    icon: "☷",
-    href: "/catalog/sections",
-  },
-  {
     title: "Mahsulotlar",
     icon: "▣",
     href: "/catalog/products",

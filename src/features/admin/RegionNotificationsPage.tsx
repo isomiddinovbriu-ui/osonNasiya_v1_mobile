@@ -8,7 +8,7 @@ import { formatDate } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import { canViewRegionHistory } from "./regionAudit";
-import NotificationShortcuts from "./NotificationShortcuts";
+import NotificationSwitcher from "./NotificationSwitcher";
 import {
   getRegionNotifications,
   markAllRegionNotificationsRead,
@@ -140,7 +140,7 @@ export default function RegionNotificationsPage() {
     <FullScreenLoading active={refreshing || actionBusy} message={actionBusy ? actionMessage : "Yangilanmoqda…"}>
       <View style={styles.screen}>
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-          <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back} accessibilityRole="button"><Text style={styles.link}>‹ Orqaga</Text></Pressable>
+          <View style={styles.headerRow}><Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back} accessibilityRole="button"><Text style={styles.link}>‹ Orqaga</Text></Pressable><NotificationSwitcher exclude="regions" /></View>
           <Text style={styles.title}>Hudud yangiliklari</Text>
           <Text style={styles.subtitle}>{recipientRole ? `${roleNames[recipientRole]} · ` : ""}{result?.unreadCount ?? 0} ta o‘qilmagan bildirishnoma</Text>
         </View>
@@ -151,7 +151,6 @@ export default function RegionNotificationsPage() {
           refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={refresh} />}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListHeaderComponent={<View style={styles.listHeader}>
-            <NotificationShortcuts exclude="regions" refreshKey={refreshKey} />
             <Text style={styles.muted}>O‘qildi belgisi faqat joriy rolingizga tegishli.</Text>
             <View style={styles.filters}>{filters.map((option) => <Pressable key={option.value} disabled={actionBusy} onPress={() => { setFilter(option.value); setPage(1); }} style={[styles.filter, filter === option.value && styles.filterSelected]} accessibilityRole="radio" accessibilityState={{ selected: filter === option.value }}><Text style={[styles.filterText, filter === option.value && styles.filterTextSelected]}>{option.label}</Text></Pressable>)}</View>
             <View style={styles.summaryRow}>
@@ -185,6 +184,7 @@ export default function RegionNotificationsPage() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   header: { paddingHorizontal: 18, paddingBottom: 18, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E8EDF4" },
   back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },

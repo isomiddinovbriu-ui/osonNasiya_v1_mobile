@@ -28,8 +28,9 @@ import MoneyInput from "./MoneyInput";
 import PaymentMethodFields from "./PaymentMethodFields";
 import { paymentDetailsError, paymentExtraFields, usePaymentOptions } from "./paymentOptions";
 import { deleteStoredToken, getStoredToken } from "./session";
+import useGroupProducts from "./useGroupProducts";
 
-type Category = { id: string; name: string; parentId: string | null };
+type Category = { id: string; name: string };
 type Product = {
   id: string;
   universalId: string;
@@ -72,7 +73,6 @@ type Draft = {
   address: string;
   product: Product | null;
   groupId: string | null;
-  sectionId: string | null;
   region: Region | null;
   lat: string;
   long: string;
@@ -159,7 +159,9 @@ export default function CustomerCreatePage() {
   const [regionSearching, setRegionSearching] = useState(false);
   const [regionSearchError, setRegionSearchError] = useState("");
   const [groupId, setGroupId] = useState<string | null>(null);
-  const [sectionId, setSectionId] = useState<string | null>(null);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [groupListOpen, setGroupListOpen] = useState(true);
+  const restoredProductId = useRef<string | null>(null);
   const [productId, setProductId] = useState<string | null>(null);
   const [regionId, setRegionId] = useState<string | null>(null);
   const [selectedRegion, setSelectedRegion] = useState<Region | null>(null);
@@ -306,9 +308,13 @@ export default function CustomerCreatePage() {
   }, [handleSessionExpired, loadData]);
 
   const isProductSearchActive = Boolean(productSearch.trim());
+  const groupProductState = useGroupProducts<Product>(token, groupId, products, handleSessionExpired);
+  const groupProducts = groupProductState.products;
   const visibleProducts = isProductSearchActive
     ? (productResults ?? [])
-    : products.slice(0, 3);
+    : (groupId ? groupProducts : products).slice(0, 3);
+  const selectedGroup = categories.find(item => item.id === groupId);
+  const visibleGroups = categories.filter(item => item.name.toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase()));
   const displayedProducts =
     selectedProduct && !productListOpen ? [selectedProduct] : visibleProducts;
   const visibleRegions = regionSearch.trim() ? (regionResults ?? []) : regions;
@@ -357,10 +363,11 @@ export default function CustomerCreatePage() {
           setAddPhoneNumber(phoneDigits(draft.addPhoneNumber ?? ""));
           setAddress(draft.address ?? "");
           setSelectedProduct(draft.product ?? null);
+          restoredProductId.current = draft.product?.id ?? null;
           setProductId(draft.product?.id ?? null);
           setProductListOpen(!draft.product);
-          setGroupId(draft.groupId ?? null);
-          setSectionId(draft.sectionId ?? null);
+          setGroupId(draft.product?.categoryId ?? draft.groupId ?? null);
+          setGroupListOpen(!draft.product);
           setSelectedRegion(draft.region ?? null);
           setRegionId(draft.region?.id ?? null);
           setRegionListOpen(!draft.region);
@@ -394,6 +401,25 @@ export default function CustomerCreatePage() {
   }, [draftKey, initialCoordinates]);
 
   useEffect(() => {
+    if (!draftReady || loadingData || lookupError || !restoredProductId.current) return;
+    const current = products.find(item => item.id === restoredProductId.current);
+    restoredProductId.current = null;
+    if (current && categories.some(group => group.id === current.categoryId)) {
+      setSelectedProduct(current);
+      setProductId(current.id);
+      setGroupId(current.categoryId);
+    } else {
+      setSelectedProduct(null);
+      setProductId(null);
+      setGroupId(null);
+      setGroupListOpen(true);
+      setProductListOpen(true);
+      setFurthestStep(currentStep => Math.min(currentStep, 1));
+      setStep(currentStep => Math.min(currentStep, 1));
+    }
+  }, [draftReady, loadingData, lookupError, products, categories]);
+
+  useEffect(() => {
     if (!draftReady || !draftKey || created) return;
     const draft: Draft = {
       step,
@@ -404,7 +430,6 @@ export default function CustomerCreatePage() {
       address,
       product: selectedProduct,
       groupId,
-      sectionId,
       region: selectedRegion,
       lat,
       long,
@@ -433,7 +458,6 @@ export default function CustomerCreatePage() {
     address,
     selectedProduct,
     groupId,
-    sectionId,
     selectedRegion,
     lat,
     long,
@@ -671,7 +695,7 @@ export default function CustomerCreatePage() {
     }
     if (
       step === 1 &&
-      (!productId || !selectedProduct || !groupId || !sectionId)
+      (!productId || !selectedProduct || !groupId || selectedProduct.categoryId !== groupId)
     ) {
       showFieldError("Mahsulotni tanlang.", "product");
       return;
@@ -713,21 +737,23 @@ export default function CustomerCreatePage() {
   }
 
   function chooseProduct(item: Product) {
-    const section = categories.find(
+    const group = categories.find(
       (category) => category.id === item.categoryId,
     );
-    if (!section?.parentId) {
-      showFieldError("Mahsulot bo'limi topilmadi. Ma’lumotlarni qayta yuklang.", "product", 1);
+    if (!group) {
+      showFieldError("Mahsulot guruhi topilmadi. Ma’lumotlarni qayta yuklang.", "product", 1);
       return;
     }
     Keyboard.dismiss();
     setSelectedProduct(item);
     setProductId(item.id);
-    setSectionId(section.id);
-    setGroupId(section.parentId);
+    setGroupId(group.id);
+    setGroupListOpen(false);
+    setGroupSearch("");
     setProductSearch("");
     setProductResults(null);
     setProductSearchError("");
+    setProductSearching(false);
     setProductListOpen(false);
     setTotalPrice(item.minSellingPrice?.toString() ?? "");
     setFormError("");
@@ -760,7 +786,7 @@ export default function CustomerCreatePage() {
       setStep(0);
       return;
     }
-    if (!groupId || !sectionId || !productId || !selectedProduct) {
+    if (!groupId || !productId || !selectedProduct || selectedProduct.categoryId !== groupId) {
       showFieldError("Mahsulotni tanlang.", "product", 1);
       return;
     }
@@ -835,7 +861,6 @@ export default function CustomerCreatePage() {
             ...(extraPhone ? { addPhoneNumber: `+998${extraPhone}` } : {}),
             ...(address.trim() ? { address: address.trim() } : {}),
             groupId,
-            sectionId,
             productId,
             regionId,
             lat: latitude,
@@ -875,7 +900,8 @@ export default function CustomerCreatePage() {
     setStep(0);
     setFurthestStep(0);
     setGroupId(null);
-    setSectionId(null);
+    setGroupSearch("");
+    setGroupListOpen(true);
     setProductId(null);
     setSelectedProduct(null);
     setProductListOpen(true);
@@ -1096,10 +1122,6 @@ export default function CustomerCreatePage() {
                     {step === 1 && (
                       <View style={styles.card}>
                         <Text style={styles.cardTitle}>Mahsulotni tanlang</Text>
-                        <Text style={styles.hint}>
-                          Nomi, UD-kodi, sarlavhasi, bo‘limi yoki guruhi
-                          bo‘yicha qidiring.
-                        </Text>
                         <Field
                           label="Mahsulot qidirish"
                           inputRef={productRef}
@@ -1109,10 +1131,35 @@ export default function CustomerCreatePage() {
                             setProductSearch(value);
                             setProductResults(null);
                             setProductSearchError("");
+                            setProductSearching(!!value.trim());
                           }}
-                          placeholder="Nomi yoki UD-261015001"
+                          placeholder="Mahsulot nomi yoki UD-kodi"
                           maxLength={100}
                         />
+                        <Text style={styles.hint}>Guruhni bilmasangiz ham, mahsulot nomi bilan qidiring.</Text>
+                        {!isProductSearchActive && (groupListOpen ? <>
+                          <Field label="Guruh bo‘yicha tanlash" value={groupSearch} onChangeText={setGroupSearch} placeholder="Guruh nomini qidiring" maxLength={100} />
+                          <View style={styles.list}>{visibleGroups.slice(0, 5).map(group => <Option key={group.id} title={group.name} selected={groupId === group.id} onPress={() => {
+                            if (groupId !== group.id) {
+                              setGroupId(group.id);
+                              setProductId(null);
+                              setSelectedProduct(null);
+                              setTotalPrice("");
+                              setProductSearch("");
+                              setProductResults(null);
+                              setProductSearchError("");
+                              setProductSearching(false);
+                              setProductListOpen(true);
+                              setFurthestStep(current => Math.min(current, 1));
+                            }
+                            setGroupListOpen(false);
+                            setGroupSearch("");
+                            setFormError("");
+                          }} />)}</View>
+                          {visibleGroups.length === 0 && <Text style={styles.hint}>Guruh topilmadi.</Text>}
+                        </> : <Action title={`Guruh: ${selectedGroup?.name ?? "Qayta tanlang"}  ›`} onPress={() => setGroupListOpen(true)} secondary />)}
+                        {!isProductSearchActive && groupProductState.loading && <Text style={styles.hint}>Mahsulotlar yuklanmoqda...</Text>}
+                        {!isProductSearchActive && !!groupProductState.error && <><Text style={styles.error}>{groupProductState.error}</Text><Action title="Mahsulotlarni qayta yuklash" onPress={groupProductState.reload} secondary /></>}
                         {productListOpen && productSearching && (
                           <Text style={styles.hint}>Qidirilmoqda...</Text>
                         )}
@@ -1123,11 +1170,8 @@ export default function CustomerCreatePage() {
                         )}
                         <View style={styles.list}>
                           {displayedProducts.map((item) => {
-                            const section = categories.find(
-                              (category) => category.id === item.categoryId,
-                            );
                             const group = categories.find(
-                              (category) => category.id === section?.parentId,
+                              (category) => category.id === item.categoryId,
                             );
                             return (
                               <Option
@@ -1137,7 +1181,6 @@ export default function CustomerCreatePage() {
                                   item.universalId,
                                   item.title,
                                   group?.name,
-                                  section?.name,
                                   `Eng past narx: ${formatPrice(item.minSellingPrice)}`,
                                 ]
                                   .filter(Boolean)
@@ -1150,7 +1193,7 @@ export default function CustomerCreatePage() {
                         </View>
                         {productListOpen &&
                           !isProductSearchActive &&
-                          products.length > 3 && (
+                          (groupId ? groupProducts : products).length > 3 && (
                             <Text style={styles.hint}>
                               Boshqa mahsulotlarni ko‘rish uchun qidiruvdan
                               foydalaning.
@@ -1158,6 +1201,7 @@ export default function CustomerCreatePage() {
                           )}
                         {productListOpen &&
                           visibleProducts.length === 0 &&
+                          (isProductSearchActive || (!groupProductState.loading && !groupProductState.error)) &&
                           !productSearching && (
                             <Text style={styles.hint}>Mahsulot topilmadi.</Text>
                           )}

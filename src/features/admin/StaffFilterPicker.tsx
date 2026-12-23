@@ -63,7 +63,7 @@ export default function StaffFilterPicker({ token, value, onChange, onSessionExp
 
   const selected = users.find((user) => user.id === value);
   const query = search.trim().toLocaleLowerCase();
-  const matches = users.filter((user) => (!allowedRoles || allowedRoles.includes(user.role)) && `${user.name} ${user.login} ${roleNames[user.role]}`.toLocaleLowerCase().includes(query));
+  const matches = users.filter((user) => (!allowedRoles || allowedRoles.includes(user.role) || (user.role === "employee" && (user.roles ?? ["product_creator", "sotuvchi", "yiguvchi"]).some(role => allowedRoles.includes(role)))) && `${user.name} ${user.login} ${roleNames[user.role]}`.toLocaleLowerCase().includes(query));
 
   if (loading) return <Text style={styles.hint}>Xodimlar yuklanmoqda...</Text>;
   if (error) return <View><Text style={styles.error} accessibilityRole="alert">{error}</Text><Pressable onPress={() => setRefreshKey((current) => current + 1)} accessibilityRole="button"><Text style={styles.link}>Qayta yuklash</Text></Pressable></View>;

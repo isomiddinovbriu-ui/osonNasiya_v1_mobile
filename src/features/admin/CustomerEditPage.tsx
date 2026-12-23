@@ -91,7 +91,7 @@ export default function CustomerEditPage() {
   const { mijoz_id } = useLocalSearchParams<{ mijoz_id: string }>();
   const [token, setToken] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isOrgAdmin, setIsOrgAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -134,7 +134,7 @@ export default function CustomerEditPage() {
         ]);
         if (!active) return;
         const item = detail.customer;
-        setToken(stored); setCustomer(item); setIsSuperAdmin(session.user.role === "org_admin");
+        setToken(stored); setCustomer(item); setIsOrgAdmin(session.user.role === "org_admin");
         setName(item.name); setPhoneNumber(phoneDigits(item.phoneNumber));
         setAddPhoneNumber(phoneDigits(item.addPhoneNumber ?? "")); setAddress(item.address ?? "");
         setLat(item.lat?.toString() ?? ""); setLong(item.long?.toString() ?? "");
@@ -208,7 +208,7 @@ export default function CustomerEditPage() {
       if (latitude === null || longitude === null) { setError("Kenglik va uzunlikni birga to‘g‘ri kiriting."); return; }
       patch.lat = latitude; patch.long = longitude;
     }
-    if (isSuperAdmin && (assignedTo || null) !== customer.assignedTo) patch.assignedTo = assignedTo || null;
+    if (isOrgAdmin && (assignedTo || null) !== customer.assignedTo) patch.assignedTo = assignedTo || null;
     if (!Object.keys(patch).length) { setNotice("O‘zgarish yo‘q."); return; }
     Keyboard.dismiss(); setSaving(true);
     let saved = false;
@@ -225,7 +225,7 @@ export default function CustomerEditPage() {
   }
 
   async function saveTerms() {
-    if (!customer || !token || termsSaving || !isSuperAdmin) return;
+    if (!customer || !token || termsSaving || !isOrgAdmin) return;
     setTermsError(""); setNotice("");
     const price = parseMoney(totalPrice);
     const months = Number(termMonths.trim());
@@ -282,14 +282,14 @@ export default function CustomerEditPage() {
               <CurrentLocationPreview point={selectedPoint} />
             </>}
           </View>
-          {isSuperAdmin && token && <StaffFilterPicker token={token} value={assignedTo} onChange={setAssignedTo}
+          {isOrgAdmin && token && <StaffFilterPicker token={token} value={assignedTo} onChange={setAssignedTo}
             onSessionExpired={expire} label="Mas’ul xodim" emptyLabel="Biriktirilmagan" allowedRoles={["sotuvchi", "yiguvchi"]} />}
           {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
           <Pressable style={[styles.button, saving && styles.disabled]} onPress={() => void saveDetails()} disabled={saving} accessibilityRole="button">
             <Text style={styles.buttonText}>{saving ? "Saqlanmoqda..." : "Ma’lumotlarni saqlash"}</Text>
           </Pressable>
         </View>
-        {isSuperAdmin && <View style={styles.card}>
+        {isOrgAdmin && <View style={styles.card}>
           <Text style={styles.sectionTitle}>Narx va muddat</Text>
           <Text style={styles.muted}>Jami to‘langan: {formatMoney(customer.totalPaid)}</Text>
           <Field label="Umumiy narx (so‘m)" value={totalPrice} onChangeText={setTotalPrice} keyboardType="number-pad" />

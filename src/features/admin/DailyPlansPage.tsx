@@ -4,9 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ContactDatePicker from "./ContactDatePicker";
+import DateFilterField from "./DateFilterField";
+import RegionSearchPicker from "./RegionSearchPicker";
+import StaffFilterPicker from "./StaffFilterPicker";
+import { SymbolView } from "expo-symbols";
 import { formatDate, formatMoney } from "./customers";
 import { type DailyPlan, type PlanCustomer, formatPlanDate, getDailyPlans, isObjectId, tashkentToday, validPlanDate } from "./dailyPlans";
-import { formatMoneyWithUnits } from "./money";
 import { PullRefreshControl, PullRefreshFeedback } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
 
@@ -24,12 +27,15 @@ export default function DailyPlansPage() {
   const [regionSearch, setRegionSearch] = useState("");
   const regionSearchRef = useRef<TextInput>(null);
   const [date, setDate] = useState(tashkentToday);
+  const [dateMode, setDateMode] = useState<"today" | "custom">("today");
   const [filterDate, setFilterDate] = useState("");
   const [filterRegion, setFilterRegion] = useState("");
   const [filterOwner, setFilterOwner] = useState("");
   const [planQuery, setPlanQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [plans, setPlans] = useState<DailyPlan[]>([]);
   const [plan, setPlan] = useState<DailyPlan | null>(null);
+  const [detailsPlanId, setDetailsPlanId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<PlanCustomer[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -38,6 +44,8 @@ export default function DailyPlansPage() {
   const [customersLoading, setCustomersLoading] = useState(false);
   const customerRequestId = useRef(0);
   const [busy, setBusy] = useState(false);
+  const [closePlanId, setClosePlanId] = useState<string | null>(null);
+  const statusRequest = useRef(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -133,15 +141,16 @@ export default function DailyPlansPage() {
 
   async function createPlan() {
     if (!token || busy) return;
+    const planDate = dateMode === "today" ? tashkentToday() : date;
     if (!isObjectId(regionId)) { setError("Hududni tanlang."); return; }
-    if (!validPlanDate(date) || date < tashkentToday()) {
+    if (!validPlanDate(planDate) || planDate < tashkentToday()) {
       setError("Bugungi yoki kelajak sanani tanlang."); return;
     }
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await apiRequest<{ plan: DailyPlan }>("/daily-plans", {
         method: "POST", headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ regionId, date }),
+        body: JSON.stringify({ regionId, date: planDate }),
       });
       const reopened = plans.some((item) => item.id === result.plan.id && item.status === "closed");
       resetCustomerView(); setPlan(result.plan);
@@ -155,7 +164,9 @@ export default function DailyPlansPage() {
   }
 
   async function changeStatus(action: "close" | "reopen") {
-    if (!token || !plan || busy) return;
+    if (!token || !plan || busy || statusRequest.current) return;
+    if (action === "close" && closePlanId !== plan.id) return;
+    statusRequest.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
       await apiRequest(`/daily-plans/${plan.id}/${action}`, {
@@ -165,13 +176,20 @@ export default function DailyPlansPage() {
         headers: { Authorization: `Bearer ${token}` },
       });
       setPlan(result.plan);
+      setClosePlanId(null);
       setPlans((current) => current.map((item) => item.id === result.plan.id ? result.plan : item));
       setNotice(action === "close" ? "Reja yopildi." : "Reja qayta ochildi.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Reja holati o‘zgarmadi."); }
-    finally { setBusy(false); }
+    finally { statusRequest.current = false; setBusy(false); }
   }
 
   const today = tashkentToday();
+  const employeeList = user?.role === "yiguvchi" && !plan;
+  const sortedPlans = [...plans].sort((a, b) => {
+    const priority = (item: DailyPlan) => item.date === today && item.status === "open" ? 0 : item.date === today ? 1 : 2;
+    return priority(a) - priority(b) || b.date.localeCompare(a.date);
+  });
+  const todayOpenPlan = sortedPlans.find(item => item.date === today && item.status === "open" && item.ownerId === user?.id);
   const canChange = plan && user?.role === "yiguvchi" && plan.ownerId === user.id && plan.date === today;
   const canPay = user?.role === "yiguvchi" || user?.role === "org_admin";
   const searchPending = customerSearch.trim() !== appliedCustomerSearch;
@@ -186,15 +204,16 @@ export default function DailyPlansPage() {
     <View style={[styles.stickyHeader, { paddingTop: insets.top + 10 }]}>
       <View style={styles.headerContent}>
         <Pressable style={styles.backButton} onPress={() => { if (plan) { resetCustomerView(); router.setParams({ id: "" }); } else router.back(); }} accessibilityRole="button"><Text style={styles.link}>‹ {plan ? "Rejalar" : "Bosh sahifa"}</Text></Pressable>
+        <Pressable style={styles.refreshButton} disabled={loading || refreshing || busy} onPress={() => void refresh()} accessibilityRole="button" accessibilityLabel="Rejalarni yangilash"><SymbolView name={{ ios: "arrow.clockwise", android: "refresh", web: "refresh" }} size={20} tintColor="#1677D2" /></Pressable>
       </View>
     </View>
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={[styles.content, { paddingTop: 18, paddingBottom: insets.bottom + 40 }]}
+      contentContainerStyle={[styles.content, employeeList && styles.compactContent, { paddingTop: employeeList ? 12 : 18, paddingBottom: insets.bottom + 40 }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />}
     >
-    <Text style={styles.title}>{plan ? "Kunlik reja" : "Kunlik rejalar"}</Text>
+    <View style={styles.intro}>{!employeeList && !plan && <Text style={styles.eyebrow}>ISH KUNI</Text>}<Text style={[styles.title, employeeList && styles.compactTitle]}>{plan ? "Kunlik reja" : "Kunlik rejalar"}</Text>{!employeeList && <Text style={styles.pageSummary}>{plan ? "Kunlik tushum va hududdagi mijozlar." : "Ish hududingizni belgilang va kunlik tushumlarni kuzating."}</Text>}</View>
     <PullRefreshFeedback active={refreshing} />
     {loading && <Text style={styles.muted}>Yuklanmoqda...</Text>}
     {plan ? <>
@@ -204,17 +223,21 @@ export default function DailyPlansPage() {
           <Text style={styles.muted}>{formatPlanDate(plan.date)}</Text>
           <Text style={[styles.planStatus, plan.status === "open" ? styles.planStatusOpen : styles.planStatusClosed]}>{plan.status === "open" ? "Ochiq" : "Yopiq"}</Text>
         </View>
-        <Text style={styles.amount}>{formatMoney(plan.totalAmount)}</Text>
-        <Text style={styles.muted}>{plan.paymentCount} ta faol to‘lov</Text>
-        <Text style={styles.muted}>Yaratilgan: {formatDate(plan.createdAt)}</Text>
-        {!!plan.openedAt && <Text style={styles.muted}>Oxirgi ochilgan: {formatDate(plan.openedAt)}</Text>}
-        {!!plan.closedAt && <Text style={styles.muted}>Yopilgan: {formatDate(plan.closedAt)}</Text>}
-        <Text style={styles.muted}>To‘lovlar qabul qiluvchi, mijoz hududi va o‘sha paytdagi ochiq rejaga qarab avtomatik biriktiriladi.</Text>
+        <View style={styles.detailSummary}>
+          <Text style={styles.detailSummaryLabel}>Jami tushum</Text>
+          <Text style={styles.detailSummaryAmount}>{formatMoney(plan.totalAmount)}</Text>
+          <Text style={styles.detailSummaryCount}>{plan.paymentCount} ta to‘lov</Text>
+        </View>
         <Pressable style={styles.historyLink} onPress={() => router.push({ pathname: "/daily-plans/payments", params: { id: plan.id } })} accessibilityRole="button">
           <Text style={styles.historyLinkText}>To‘lovlar tarixi</Text>
           <Text style={styles.historyLinkCount}>{plan.payments.length} ta ›</Text>
         </Pressable>
-        {!!canChange && <Pressable style={styles.button} disabled={busy} onPress={() => void changeStatus(plan.status === "open" ? "close" : "reopen")} accessibilityRole="button"><Text style={styles.buttonText}>{busy ? "Saqlanmoqda..." : plan.status === "open" ? "Rejani yopish" : "Qayta ochish"}</Text></Pressable>}
+        <Pressable style={styles.detailsToggle} onPress={() => setDetailsPlanId(current => current === plan.id ? null : plan.id)} accessibilityRole="button" accessibilityState={{ expanded: detailsPlanId === plan.id }}><Text style={styles.detailsToggleText}>{detailsPlanId === plan.id ? "Batafsilni yopish" : "Batafsil"}</Text><Text style={styles.detailsToggleText}>{detailsPlanId === plan.id ? "⌃" : "⌄"}</Text></Pressable>
+        {detailsPlanId === plan.id && <View style={styles.detailDates}>
+          <Text style={styles.customerDetail}>Yaratilgan: {formatDate(plan.createdAt)}</Text>
+          {!!plan.openedAt && <Text style={styles.customerDetail}>Oxirgi ochilgan: {formatDate(plan.openedAt)}</Text>}
+          {!!plan.closedAt && <Text style={styles.customerDetail}>Yopilgan: {formatDate(plan.closedAt)}</Text>}
+        </View>}
       </View>
       <Text style={styles.heading}>Hududdagi mijozlar · {customersLoading || searchPending ? "..." : total}</Text>
       <View style={styles.customerSearchBox}>
@@ -245,7 +268,6 @@ export default function DailyPlansPage() {
           <View style={[styles.customerDebtPanel, item.remainingBalance <= 0 && styles.customerDebtCleared]}>
             <Text style={styles.customerDebtLabel}>Qolgan qarz</Text>
             <Text style={[styles.customerDebtAmount, item.remainingBalance <= 0 && styles.customerDebtAmountCleared]}>{formatMoney(item.remainingBalance)}</Text>
-            <Text style={styles.customerDebtWords}>{formatMoneyWithUnits(item.remainingBalance)}</Text>
           </View>
         </View>
         <View style={styles.customerCardFooter}>
@@ -254,34 +276,44 @@ export default function DailyPlansPage() {
         </View>
       </Pressable>)}
       {!customersLoading && !searchPending && total > pageSize && <View style={styles.row}><Pressable disabled={page <= 1} onPress={() => setPage(page - 1)}><Text style={styles.link}>‹ Oldingi</Text></Pressable><Text>{page} / {Math.ceil(total / pageSize)}</Text><Pressable disabled={page >= Math.ceil(total / pageSize)} onPress={() => setPage(page + 1)}><Text style={styles.link}>Keyingi ›</Text></Pressable></View>}
+      {!!canChange && <View style={styles.management}><Text style={styles.managementTitle}>Reja boshqaruvi</Text><Text style={styles.managementHint}>{plan.status === "open" ? "Hududdagi ishni tugatganingizdan keyin rejani yoping." : "Ishni davom ettirish uchun rejani qayta ochishingiz mumkin."}</Text><Pressable style={[styles.manageButton, plan.status === "open" && styles.closePlanButton]} disabled={busy} accessibilityRole="button" onPress={() => { if (plan.status === "open") { setError(""); setClosePlanId(plan.id); } else void changeStatus("reopen"); }}><Text style={plan.status === "open" ? styles.closePlanText : styles.link}>{busy ? "Saqlanmoqda..." : plan.status === "open" ? "Rejani yopish" : "Rejani qayta ochish"}</Text></Pressable></View>}
     </> : <>
-      {user?.role === "yiguvchi" && <View style={styles.card}>
-        <Text style={styles.heading}>Yangi reja ochish</Text>
-        <Text style={styles.muted}>Bugungi ish hududini tanlang va reja oching.</Text>
+      {todayOpenPlan && (employeeList ? <Pressable style={styles.compactTodayPlan} onPress={() => { resetCustomerView(); router.setParams({ id: todayOpenPlan.id }); }} accessibilityRole="button" accessibilityLabel="Bugungi ochiq rejangizga o‘tish"><View style={styles.regionPickerCopy}><Text style={styles.todayPlanCaption}>BUGUNGI OCHIQ REJA</Text><Text style={styles.heading}>{regionName(todayOpenPlan.regionId)}</Text><Text style={styles.muted}>{formatMoney(todayOpenPlan.totalAmount)} · {todayOpenPlan.paymentCount} ta to‘lov</Text></View><Text style={styles.link}>›</Text></Pressable> : <View style={styles.todayPlanCard}><View style={styles.planCardHeader}><Text style={[styles.heading, styles.planCardName]}>Bugungi ochiq rejangiz</Text><Text style={[styles.planStatus, styles.planStatusOpen]}>Ochiq</Text></View><Text style={styles.heading}>{regionName(todayOpenPlan.regionId)}</Text><Text style={styles.muted}>{formatPlanDate(todayOpenPlan.date)} · {formatMoney(todayOpenPlan.totalAmount)}</Text><Pressable style={styles.button} onPress={() => { resetCustomerView(); router.setParams({ id: todayOpenPlan.id }); }} accessibilityRole="button"><Text style={styles.buttonText}>Rejani ochish</Text></Pressable></View>)}
+      {!employeeList && <Text style={styles.muted}>Bu yerda o‘zingiz ochgan kunlik rejalar turadi. Boshliq biriktirgan ishlar “Boshliq rejalari” bo‘limida.</Text>}
+      {user?.role === "yiguvchi" && <View style={[styles.card, styles.compactCard]}>
+        <View style={styles.compactCreateHeader}><View style={styles.compactCreateIcon}><SymbolView name={{ ios: "calendar.badge.plus", android: "event_available", web: "event_available" }} size={20} tintColor="#1677D2" /></View><Text style={styles.heading}>Yangi reja</Text></View>
         <Text style={styles.fieldLabel}>Hudud</Text>
         <Pressable
-          style={[styles.regionPicker, !!selectedRegion && styles.regionPickerSelected]}
+          style={[styles.regionPicker, styles.compactRegionPicker, !!selectedRegion && styles.regionPickerSelected]}
+          disabled={busy}
           onPress={() => { setRegionSearch(""); setRegionPickerOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel={selectedRegion ? `Tanlangan hudud: ${selectedRegion.name}. O'zgartirish` : "Hududni tanlash"}
         >
-          <View style={styles.regionPickerIcon}><Text style={styles.regionPickerIconText}>⌖</Text></View>
           <View style={styles.regionPickerCopy}>
-            <Text style={styles.regionPickerHint}>{selectedRegion ? "Tanlangan hudud" : "Reja ochiladigan hudud"}</Text>
             <Text style={[styles.regionPickerName, !selectedRegion && styles.regionPickerPlaceholder]} numberOfLines={1}>{selectedRegion?.name ?? "Hududni tanlang"}</Text>
           </View>
           <Text style={styles.regionPickerChevron}>⌄</Text>
         </Pressable>
-        <Text style={styles.fieldLabel}>Sana</Text>
-        <ContactDatePicker label="Reja sanasi" value={date} onChange={setDate} getToday={tashkentToday} />
-        <Pressable style={styles.button} disabled={busy} onPress={() => void createPlan()} accessibilityRole="button"><Text style={styles.buttonText}>{busy ? "Ochilmoqda..." : "Reja ochish"}</Text></Pressable>
+        <View style={styles.dateChoices}>
+          <Pressable style={[styles.dateChoice, dateMode === "today" && styles.dateChoiceSelected]} disabled={busy} onPress={() => { setDateMode("today"); setError(""); }} accessibilityRole="radio" accessibilityState={{ selected: dateMode === "today" }} accessibilityLabel={`Bugun uchun reja: ${formatPlanDate(today)}`}>
+            <Text style={[styles.dateChoiceText, dateMode === "today" && styles.dateChoiceTextSelected]}>Bugun uchun</Text>
+            <Text style={styles.dateChoiceHint}>{formatPlanDate(today)}</Text>
+          </Pressable>
+          <Pressable style={[styles.dateChoice, dateMode === "custom" && styles.dateChoiceSelected]} disabled={busy} onPress={() => { setDateMode("custom"); setError(""); }} accessibilityRole="radio" accessibilityState={{ selected: dateMode === "custom" }}>
+            <Text style={[styles.dateChoiceText, dateMode === "custom" && styles.dateChoiceTextSelected]}>Boshqa sana</Text>
+            <Text style={styles.dateChoiceHint}>Kalendardan tanlash</Text>
+          </Pressable>
+        </View>
+        {dateMode === "custom" && <ContactDatePicker label="Reja sanasi" value={date} onChange={value => { setDate(value); setError(""); }} getToday={tashkentToday} />}
+        <Pressable style={[styles.button, busy && styles.disabled]} disabled={busy} onPress={() => void createPlan()} accessibilityRole="button"><Text style={styles.buttonText}>{busy ? "Ochilmoqda..." : dateMode === "today" ? "Bugun uchun reja ochish" : "Tanlangan sanaga reja ochish"}</Text></Pressable>
       </View>}
-      <Text style={styles.heading}>Rejalar</Text>
-      <View style={styles.card}>
-        <Text style={styles.heading}>Rejalarni saralash</Text>
-        <TextInput style={styles.regionSearch} value={filterDate} onChangeText={setFilterDate} placeholder="Sana: YYYY-MM-DD" accessibilityLabel="Reja sanasi bo‘yicha filtr" />
-        <TextInput style={styles.regionSearch} value={filterRegion} onChangeText={setFilterRegion} placeholder="Hudud ID" autoCapitalize="none" accessibilityLabel="Hudud ID bo‘yicha filtr" />
-        {user?.role !== "yiguvchi" && <TextInput style={styles.regionSearch} value={filterOwner} onChangeText={setFilterOwner} placeholder="Xodim ID" autoCapitalize="none" accessibilityLabel="Reja egasi ID bo‘yicha filtr" />}
+      <View style={styles.filterCard}>
+        <Pressable style={[styles.filterTrigger, employeeList && styles.compactFilterTrigger]} onPress={() => setFiltersOpen(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }}><View style={styles.filterIcon}><SymbolView name={{ ios: "slider.horizontal.3", android: "tune", web: "tune" }} size={21} tintColor="#60758D" /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.heading}>Rejalarni saralash</Text>{(!employeeList || !!planQuery) && <Text style={styles.muted}>{planQuery ? "Tanlangan filtrlar faol" : "Sana, hudud va xodim bo‘yicha"}</Text>}</View><Text style={styles.filterArrow}>{filtersOpen ? "⌃" : "⌄"}</Text></Pressable>
+        {filtersOpen && <View style={styles.filterBody}>
+        <DateFilterField label="Reja sanasi" value={filterDate} onChange={setFilterDate} todayKey={tashkentToday()} modal allowFuture />
+        <Text style={styles.fieldLabel}>Hudud</Text><RegionSearchPicker regions={regions} value={filterRegion} onChange={setFilterRegion} />
+        {user?.role !== "yiguvchi" && token && <StaffFilterPicker token={token} value={filterOwner} onChange={setFilterOwner} label="Reja egasi" onSessionExpired={expire} />}
         <Pressable style={styles.button} accessibilityRole="button" onPress={() => {
           if (filterDate && !validPlanDate(filterDate)) { setError("Sanani YYYY-MM-DD shaklida kiriting."); return; }
           if ((filterRegion && !isObjectId(filterRegion.trim())) || (filterOwner && !isObjectId(filterOwner.trim()))) { setError("Hudud yoki xodim IDsi noto‘g‘ri."); return; }
@@ -290,19 +322,23 @@ export default function DailyPlansPage() {
           if (filterRegion.trim()) query.set("regionId", filterRegion.trim());
           if (user?.role !== "yiguvchi" && filterOwner.trim()) query.set("ownerId", filterOwner.trim());
           setPlanQuery(query.size ? `?${query}` : "");
-        }}><Text style={styles.buttonText}>Saralash</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { setFilterDate(""); setFilterRegion(""); setFilterOwner(""); setPlanQuery(""); }}><Text style={styles.link}>Filtrlarni tozalash</Text></Pressable>
+          setFiltersOpen(false);
+        }}><Text style={styles.buttonText}>Natijalarni ko‘rsatish</Text></Pressable>
+        <Pressable style={styles.resetFilters} accessibilityRole="button" onPress={() => { setFilterDate(""); setFilterRegion(""); setFilterOwner(""); setPlanQuery(""); setFiltersOpen(false); }}><Text style={styles.buttonText}>Filtrlarni tozalash</Text></Pressable>
+        </View>}
       </View>
-      {plans.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => { resetCustomerView(); router.setParams({ id: item.id }); }} accessibilityRole="button">
+      <View style={styles.resultsHeader}><Text style={styles.heading}>{user?.role === "yiguvchi" ? "Mening rejalarim" : "Rejalar"}</Text><Text style={styles.resultCount}>{plans.length} ta</Text></View>
+      {sortedPlans.map((item) => <Pressable key={item.id} style={[styles.card, employeeList && styles.compactCard]} onPress={() => { resetCustomerView(); router.setParams({ id: item.id }); }} accessibilityRole="button" accessibilityLabel={`${regionName(item.regionId)}, ${formatPlanDate(item.date)}. Reja tafsilotlari`}>
         <View style={styles.planCardHeader}>
           <Text style={[styles.heading, styles.planCardName]}>{regionName(item.regionId)}</Text>
           <Text style={[styles.planStatus, item.status === "open" ? styles.planStatusOpen : styles.planStatusClosed]}>{item.status === "open" ? "Ochiq" : "Yopiq"}</Text>
         </View>
-        <Text style={styles.muted}>{formatPlanDate(item.date)}</Text>
+        <Text style={styles.muted}>{item.date === today ? "Bugun · " : ""}{formatPlanDate(item.date)}</Text>
         {user?.role !== "yiguvchi" && <Text style={styles.muted}>Reja egasi: {item.ownerId}</Text>}
-        <Text style={styles.amount}>{formatMoney(item.totalAmount)} · {item.paymentCount} ta to‘lov</Text>
+        <View style={[styles.planSummary, employeeList && styles.compactPlanSummary]}><View>{!employeeList && <Text style={styles.smallLabel}>Jami tushum</Text>}<Text style={styles.planAmount}>{formatMoney(item.totalAmount)}</Text></View><Text style={styles.muted}>{item.paymentCount} ta to‘lov{employeeList ? "  ›" : ""}</Text></View>
+        {!employeeList && <View style={styles.planFooter}><Text style={styles.historyLinkText}>Reja tafsilotlari</Text><Text style={styles.link}>›</Text></View>}
       </Pressable>)}
-      {!loading && plans.length === 0 && <Text style={styles.muted}>Hozircha reja yo‘q.</Text>}
+      {!loading && plans.length === 0 && <View style={styles.emptyState}><View style={styles.emptyIcon}><SymbolView name={{ ios: "calendar", android: "event_note", web: "event_note" }} size={30} tintColor="#8C9DB1" /></View><Text style={styles.heading}>{planQuery ? "Mos reja topilmadi" : "Hozircha reja yo‘q"}</Text><Text style={styles.emptyHint}>{planQuery ? "Boshqa sana yoki hududni tanlab ko‘ring." : user?.role === "yiguvchi" ? "Ishni boshlash uchun hudud tanlab, yangi reja oching." : "Xodimlar ochgan kunlik rejalar shu yerda ko‘rinadi."}</Text></View>}
     </>}
     <Modal visible={regionPickerOpen} transparent animationType="slide" onShow={() => regionSearchRef.current?.focus()} onRequestClose={() => setRegionPickerOpen(false)}>
       <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -351,6 +387,16 @@ export default function DailyPlansPage() {
       </KeyboardAvoidingView>
     </Modal>
     </ScrollView>
+    <Modal visible={!!closePlanId && closePlanId === plan?.id} transparent animationType="fade" onRequestClose={() => { if (!busy) setClosePlanId(null); }}>
+      <View style={styles.confirmOverlay}><Pressable style={styles.confirmBackdrop} onPress={() => { if (!busy) setClosePlanId(null); }} accessibilityRole="button" accessibilityLabel="Tasdiqlash oynasini yopish" /><View style={styles.confirmCard}>
+        <View style={styles.confirmIcon}><SymbolView name={{ ios: "calendar.badge.checkmark", android: "event_available", web: "event_available" }} size={27} tintColor="#BA6438" /></View>
+        <Text style={styles.confirmTitle}>Rostdan ham rejani yopmoqchimisiz?</Text>
+        {!!plan && <Text style={styles.confirmSubject}>{regionName(plan.regionId)} · {formatPlanDate(plan.date)}</Text>}
+        <Text style={styles.confirmHint}>Oldingi to‘lovlar saqlanadi. Reja yopiq paytda olingan yangi pullar bu reja hisobiga kirmaydi.</Text>
+        {!!error && <Text style={styles.errorToastText} accessibilityRole="alert">{error}</Text>}
+        <View style={styles.confirmActions}><Pressable style={styles.cancelClose} disabled={busy} onPress={() => setClosePlanId(null)} accessibilityRole="button"><Text style={styles.cancelCloseText}>Bekor qilish</Text></Pressable><Pressable style={styles.confirmClose} disabled={busy} onPress={() => void changeStatus("close")} accessibilityRole="button"><Text style={styles.buttonText}>{busy ? "Yopilmoqda..." : "Ha, yopish"}</Text></Pressable></View>
+      </View></View>
+    </Modal>
     {!!error
       ? <StatusToast message={error} kind="error" top={insets.top + 8} onDismiss={dismissError} />
       : !!notice && <StatusToast message={notice} kind="success" top={insets.top + 8} onDismiss={dismissNotice} />}
@@ -384,10 +430,73 @@ function StatusToast({ message, kind, top, onDismiss }: { message: string; kind:
 }
 
 const styles = StyleSheet.create({
+  pageSummary: { color: "#627184", fontSize: 14, lineHeight: 20 },
+  detailSummary: { backgroundColor: "#F0F7FF", borderRadius: 12, padding: 14, gap: 5, marginVertical: 3 },
+  detailSummaryLabel: { color: "#52677E", fontSize: 14, fontWeight: "600" },
+  detailSummaryAmount: { color: "#1269BC", fontSize: 24, fontWeight: "800" },
+  detailSummaryCount: { color: "#627184", fontSize: 14 },
+  detailsToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 },
+  detailsToggleText: { color: "#627184", fontSize: 14, fontWeight: "600" },
+  detailDates: { gap: 8, paddingTop: 9, borderTopWidth: 1, borderTopColor: "#EEF2F7" },
+  compactContent: { gap: 10 },
+  compactTitle: { fontSize: 23 },
+  compactCard: { padding: 14, gap: 8 },
+  compactCreateHeader: { flexDirection: "row", alignItems: "center", gap: 9 },
+  compactCreateIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#EAF4FF", alignItems: "center", justifyContent: "center" },
+  compactRegionPicker: { minHeight: 48, borderRadius: 10, paddingHorizontal: 12 },
+  dateChoices: { flexDirection: "row", gap: 8, marginVertical: 2 },
+  dateChoice: { flex: 1, minHeight: 54, justifyContent: "center", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, gap: 4 },
+  dateChoiceSelected: { backgroundColor: "#EDF6FF", borderColor: "#81B9EE" },
+  dateChoiceText: { color: "#627184", fontSize: 13, fontWeight: "700" },
+  dateChoiceTextSelected: { color: "#1269BC" },
+  dateChoiceHint: { color: "#708197", fontSize: 11 },
+  compactFilterTrigger: { minHeight: 56, paddingVertical: 9 },
+  compactPlanSummary: { backgroundColor: "transparent", padding: 0, paddingTop: 7, marginTop: 0, borderTopWidth: 1, borderTopColor: "#EEF2F7", flexWrap: "wrap" },
+  compactTodayPlan: { flexDirection: "row", alignItems: "center", padding: 13, gap: 12, borderRadius: 13, borderWidth: 1, borderColor: "#BDDFCD", backgroundColor: "#EDF8F2" },
+  todayPlanCaption: { color: "#167A4A", fontSize: 10, fontWeight: "800", marginBottom: 3 },
+  disabled: { opacity: 0.5 },
+  management: { marginTop: 22, paddingTop: 18, borderTopWidth: 1, borderTopColor: "#E0E7F0", gap: 10 },
+  managementTitle: { color: "#718198", fontSize: 13, fontWeight: "700" },
+  managementHint: { color: "#98A5B6", fontSize: 12, lineHeight: 19 },
+  manageButton: { alignSelf: "flex-start", minHeight: 44, paddingHorizontal: 16, borderRadius: 11, justifyContent: "center", backgroundColor: "#EAF4FF" },
+  closePlanButton: { backgroundColor: "#FFF0ED", borderWidth: 1, borderColor: "#F4D6CE" },
+  closePlanText: { color: "#C05C48", fontSize: 13, fontWeight: "700" },
+  confirmOverlay: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  confirmBackdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(23,37,54,0.45)" },
+  confirmCard: { width: "100%", maxWidth: 380, padding: 22, borderRadius: 22, backgroundColor: "white", gap: 15 },
+  confirmIcon: { width: 54, height: 54, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#FFF0E6" },
+  confirmTitle: { color: "#26394E", fontSize: 20, lineHeight: 27, fontWeight: "800" },
+  confirmSubject: { color: "#617289", fontSize: 13, fontWeight: "600" },
+  confirmHint: { color: "#8492A5", fontSize: 13, lineHeight: 21 },
+  confirmActions: { flexDirection: "row", gap: 10, marginTop: 4 },
+  cancelClose: { flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#F0F4F8" },
+  cancelCloseText: { color: "#718198", fontSize: 13, fontWeight: "700" },
+  confirmClose: { flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#D33B45" },
+  todayPlanCard: { padding: 16, gap: 12, backgroundColor: "#EDF8F2", borderColor: "#BDDFCD", borderWidth: 1, borderRadius: 16 },
+  intro: { gap: 7, marginBottom: 4 },
+  eyebrow: { color: "#1677D2", fontSize: 10, fontWeight: "800", letterSpacing: 1.6 },
+  createHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8 },
+  createIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: "#EAF4FF", alignItems: "center", justifyContent: "center" },
+  refreshButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#EAF4FF", alignItems: "center", justifyContent: "center" },
+  filterCard: { borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 15, backgroundColor: "white", overflow: "hidden" },
+  filterTrigger: { minHeight: 76, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 },
+  filterIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
+  filterArrow: { color: "#8492A5", fontSize: 22 },
+  filterBody: { borderTopWidth: 1, borderTopColor: "#EEF2F7", padding: 14, gap: 13 },
+  resetFilters: { minHeight: 46, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D33B45" },
+  resultsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
+  resultCount: { overflow: "hidden", paddingVertical: 4, paddingHorizontal: 9, borderRadius: 8, backgroundColor: "#EAF0F7", color: "#75869B", fontSize: 12, fontWeight: "700" },
+  planSummary: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#F2F7FD", borderRadius: 12, padding: 13, gap: 10, marginTop: 4 },
+  smallLabel: { color: "#8492A5", fontSize: 11, marginBottom: 5 },
+  planAmount: { color: "#344D6A", fontSize: 18, fontWeight: "800" },
+  planFooter: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#EEF2F7", paddingTop: 10, marginTop: 4 },
+  emptyState: { borderWidth: 1, borderColor: "#E8EDF4", borderRadius: 16, padding: 28, backgroundColor: "white", alignItems: "center", gap: 12 },
+  emptyIcon: { width: 62, height: 62, borderRadius: 20, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
+  emptyHint: { color: "#8492A5", fontSize: 13, lineHeight: 21, textAlign: "center" },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   scroll: { flex: 1 },
   stickyHeader: { backgroundColor: "#F6F8FB", borderBottomWidth: 1, borderBottomColor: "#E5EBF2", paddingBottom: 12, paddingHorizontal: 20 },
-  headerContent: { maxWidth: 620, width: "100%", alignSelf: "center" },
+  headerContent: { maxWidth: 620, width: "100%", alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   backButton: { minHeight: 32, alignSelf: "flex-start", justifyContent: "center" },
   content: { paddingHorizontal: 20, gap: 14, maxWidth: 620, width: "100%", alignSelf: "center" },
   title: { color: "#172536", fontSize: 26, fontWeight: "800" },
@@ -424,10 +533,10 @@ const styles = StyleSheet.create({
   customerCardHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
   customerName: { flex: 1, color: "#172536", fontSize: 17, fontWeight: "800" },
   customerIdBadge: { overflow: "hidden", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: "#F0F3F7", color: "#53677D", fontSize: 12, fontWeight: "700" },
-  customerDetail: { color: "#627184", fontSize: 13, lineHeight: 18 },
+  customerDetail: { color: "#627184", fontSize: 14, lineHeight: 20 },
   customerDebtPanel: { backgroundColor: "#F0F7FF", borderRadius: 11, paddingHorizontal: 13, paddingVertical: 11, gap: 3, marginTop: 3 },
   customerDebtCleared: { backgroundColor: "#EAF8F0" },
-  customerDebtLabel: { color: "#52677E", fontSize: 12, fontWeight: "600" },
+  customerDebtLabel: { color: "#52677E", fontSize: 14, fontWeight: "600" },
   customerDebtAmount: { color: "#1269BC", fontSize: 18, fontWeight: "800" },
   customerDebtAmountCleared: { color: "#167A4A" },
   customerDebtWords: { color: "#16865A", fontSize: 12, fontWeight: "600", lineHeight: 17 },

@@ -14,3 +14,11 @@ export function formatPhoneInput(value: string) {
     + (digits.length > 5 ? `-${digits.slice(5, 7)}` : "")
     + (digits.length > 7 ? `-${digits.slice(7, 9)}` : "");
 }
+
+export function formatPhoneNumber(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 9 || (digits.length === 12 && digits.startsWith("998"))) {
+    return `+998 ${formatPhoneInput(value)}`;
+  }
+  return value;
+}

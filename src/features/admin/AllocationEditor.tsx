@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from "react";
+import { FlatList, Keyboard, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { formatContractDate, formatMoney, formatPaymentMonthLabel } from "./customers";
+import MoneyInput from "./MoneyInput";
+import { type AllocationDraft, type PaymentSchedule, getPaymentSchedule } from "./paymentAllocation";
+import type usePaymentPreview from "./usePaymentPreview";
+type PreviewState = ReturnType<typeof usePaymentPreview>;
+export function usePaymentSchedule(token: string | null, id: number | undefined, revision: unknown, paymentId?: string) {
+  const [schedule, setSchedule] = useState<PaymentSchedule | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [key, setKey] = useState(0);
+  const reload = useCallback(() => setKey(k => k+1), []);
+  useEffect(() => {
+    if (!token || !id) return; let active = true;
+    const timer = setTimeout(() => {
+    if (!active) return; setLoading(true); setSchedule(null); setError("");
+    getPaymentSchedule(token, id, paymentId).then(result => { if (active) setSchedule(result); }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Jadval yuklanmadi."); }).finally(() => { if (active) setLoading(false); });
+    }, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [token, id, revision, paymentId, key]);
+  return { schedule, error, loading, reload };
+}
+export function AllocationSummary({ state }: { state: Pick<PreviewState, "preview" | "loading" | "error"> }) {
+  if (state.loading) return <Text style={styles.hint}>Taqsimot tekshirilmoqda...</Text>;
+  if (state.error) return <Text style={styles.error}>{state.error}</Text>;
+  if (!state.preview?.canSubmit || state.preview.requiresDirection) return <Text style={styles.error}>To‘lov taqsimotini tekshiring.</Text>;
+  return <View style={styles.box}><Text style={styles.title}>Qoplanadigan oylar</Text>{state.preview.allocations.map(a => <Text key={a.month} style={styles.hint}>{formatPaymentMonthLabel(a.month)} — {formatMoney(a.amount)}</Text>)}</View>;
+
+}
+export default function AllocationEditor({ state, draft, onChange, amount = 0, disabled = false, previewState }: { state: ReturnType<typeof usePaymentSchedule>; draft?: AllocationDraft; onChange?: (value: AllocationDraft) => void; amount?: number; disabled?: boolean; previewState?: PreviewState }) {
+  const [expanded, setExpanded] = useState(false);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const selectedMonth = state.schedule?.months.find(m => m.month === draft?.month);
+  const preview = previewState?.preview;
+  const showDirection = preview?.requiresDirection || !!draft?.direction;
+  const issue = previewState?.error || "";
+  return <View style={styles.box}><View style={styles.header}><Text style={[styles.title, { flex: 1 }]}>{draft ? "To‘lov taqsimoti" : "Oyma-oy to‘lov jadvali"}</Text><Pressable onPress={() => { state.reload(); previewState?.reload(); }} disabled={disabled || state.loading} accessibilityRole="button" accessibilityLabel="Oylar jadvalini yangilash" style={styles.refresh}><Text style={styles.refreshText}>↻</Text></Pressable></View>
+    {state.loading && <Text style={styles.hint}>Oylar yuklanmoqda...</Text>}{!!state.error && <Text style={styles.error}>{state.error}</Text>}
+    {draft && onChange && <>{(showDirection || draft.mode === "manual") ? <View style={styles.row}>{([ ["selected_month", "Oy va yo‘nalish"], ["manual", "Qo‘lda taqsimlash"] ] as const).map(([mode,label]) => <Pressable key={mode} disabled={disabled} onPress={() => onChange({ ...draft, mode, direction: null })} style={[styles.choice, draft.mode === mode && styles.selected]} accessibilityRole="radio" accessibilityState={{ selected: draft.mode === mode }}><Text>{label}</Text></Pressable>)}</View> : <Pressable disabled={disabled} onPress={() => onChange({ ...draft, mode: "manual", direction: null })} accessibilityRole="button"><Text style={styles.link}>Oylar bo‘yicha o‘zim taqsimlayman</Text></Pressable>}
+    {draft.mode === "selected_month" && <>
+      <Text style={styles.fieldLabel}>{showDirection ? "Qaysi oydan boshlansin?" : "To‘lov yoziladigan oy"}</Text>
+      <Pressable style={styles.monthTrigger} disabled={disabled || state.loading || !state.schedule} onPress={() => { Keyboard.dismiss(); setMonthPickerOpen(true); }} accessibilityRole="button" accessibilityState={{ expanded: monthPickerOpen }}>
+        <View style={{ flex: 1, gap: 4 }}><Text style={styles.monthName}>{draft.month ? formatPaymentMonthLabel(draft.month) : "Oyni tanlang"}</Text>{selectedMonth && <Text style={styles.hint}>Qoldiq: {formatMoney(selectedMonth.remainingAmount)}</Text>}</View><Text style={styles.chevron}>⌄</Text>
+      </Pressable>
+      {!!draft.month && !!state.schedule && !selectedMonth && <Text style={styles.error}>Bu oy shartnoma jadvalida yo‘q. Ro‘yxatdan shartnomadagi oyni tanlang.</Text>}
+      {showDirection ? <>
+      <Text style={styles.hint}>Tanlangan oyga sig‘magan pul qaysi tomondagi oylarga yozilishini tanlang.{preview?.excessAmount != null ? ` Ortiqcha: ${formatMoney(preview.excessAmount)}` : ""}</Text>
+      <Text style={styles.fieldLabel}>Ortiqcha summa yo‘nalishi</Text>
+      <View style={styles.row}>{([ ["forward", "Oldinga →", "Keyingi oylarga"], ["backward", "← Orqaga", "Oldingi oylarga"] ] as const).map(([direction,label,hint]) => {
+        const capacity = preview?.availableDirections?.find(item => item.direction === direction);
+        const unavailable = capacity?.canAllocateWholePayment === false;
+        return <Pressable key={direction} disabled={disabled || unavailable} onPress={() => onChange({ ...draft, direction })} style={[styles.direction, draft.direction === direction && styles.selected, unavailable && { opacity: 0.5 }]} accessibilityRole="radio" accessibilityState={{ selected: draft.direction === direction, disabled: disabled || unavailable }}><Text style={styles.monthTitle}>{label}</Text><Text style={styles.smallHint}>{hint}</Text>{capacity && <Text style={styles.smallHint}>{formatMoney(capacity.availableAmount)}{unavailable ? " · Yetarli emas" : ""}</Text>}</Pressable>;
+      })}</View>
+      {!!draft.direction && <Pressable disabled={disabled} onPress={() => onChange({ ...draft, direction: null })} accessibilityRole="button"><Text style={styles.link}>Yo‘nalishni qayta tanlash</Text></Pressable>}
+      <Text style={styles.smallHint}>To‘liq to‘langan oylar o‘tkazib yuboriladi.</Text>
+      </> : preview?.canSubmit ? <Text style={styles.hint}>Summa tanlangan oyga yoziladi.</Text> : null}
+    </>}
+    {draft.mode === "manual" && <Text style={styles.hint}>Olingan pulni kerakli oylar orasida bo‘ling. Jami: {formatMoney(Object.values(draft.amounts).reduce((s,v) => s + (Number(v) || 0), 0))} / {formatMoney(amount)}</Text>}</>}
+    {(draft?.mode === "selected_month" ? [] : draft || expanded ? state.schedule?.months : state.schedule?.months.slice(0, 3))?.map(m => <View key={m.month} style={styles.month}>
+      <Pressable disabled={!draft || draft.mode !== "selected_month" || disabled} onPress={() => draft && onChange?.({ ...draft, month: m.month })} accessibilityRole="button"><View style={styles.row}><Text style={styles.monthTitle}>{formatPaymentMonthLabel(m.month)}</Text><Text style={m.isOverdue ? styles.error : styles.hint}>{m.isOverdue ? "Kechikkan" : { paid: "To‘langan", partial: "Qisman", unpaid: "To‘lanmagan" }[m.status]}</Text></View><Text style={styles.hint}>Muddat: {formatContractDate(m.dueDate)}</Text><Text style={styles.hint}>Reja: {formatMoney(m.scheduledAmount)} · To‘langan: {formatMoney(m.paidAmount)}</Text><Text style={styles.monthTitle}>Qolgan: {formatMoney(m.remainingAmount)}</Text></Pressable>
+      {draft?.mode === "manual" && m.remainingAmount > 0 && <MoneyInput value={draft.amounts[m.month] || ""} onChangeText={value => onChange?.({ ...draft, amounts: { ...draft.amounts, [m.month]: value } })} placeholder="Shu oyga summa" editable={!disabled} />}
+    </View>)}
+    {!draft && (state.schedule?.months.length ?? 0) > 3 && <Pressable onPress={() => setExpanded(v => !v)}><Text style={styles.link}>{expanded ? "Yig‘ish" : "Barcha oylarni ko‘rish"}</Text></Pressable>}
+    {previewState?.loading && <Text style={styles.hint}>Taqsimot tekshirilmoqda...</Text>}
+    {!!issue && <View style={styles.warningBox} accessibilityRole="alert"><Text style={styles.warningTitle}>Taqsimotni tekshiring</Text><Text style={styles.warningText}>{issue}</Text><Pressable disabled={disabled || previewState?.loading} onPress={previewState?.reload} accessibilityRole="button"><Text style={styles.link}>Qayta tekshirish</Text></Pressable></View>}{preview?.canSubmit && preview.allocations.length > 0 && <View style={styles.preview}><Text style={styles.title}>Pul quyidagicha taqsimlanadi</Text>{preview.allocations.map(a => <View key={a.month} style={styles.previewRow}><Text style={styles.hint}>{formatPaymentMonthLabel(a.month)}</Text><Text style={styles.previewAmount}>{formatMoney(a.amount)}</Text></View>)}</View>}
+    <Modal visible={monthPickerOpen} transparent animationType="slide" onRequestClose={() => setMonthPickerOpen(false)}>
+      <View style={styles.overlay}><Pressable style={StyleSheet.absoluteFill} onPress={() => setMonthPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Oylar oynasini yopish" />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16), marginTop: insets.top + 20 }]}>
+          <View style={styles.handle} /><View style={styles.header}><View style={{ flex: 1, gap: 5 }}><Text style={styles.modalTitle}>Boshlang‘ich oyni tanlang</Text><Text style={styles.hint}>Har bir oyning qarzi va to‘lov holati</Text></View><Pressable style={styles.refresh} onPress={() => setMonthPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Yopish"><Text style={styles.chevron}>×</Text></Pressable></View>
+          <FlatList data={state.schedule?.months ?? []} keyExtractor={m => m.month} extraData={draft?.month} contentContainerStyle={{ gap: 10, paddingBottom: 16 }} renderItem={({ item: m }) => <Pressable disabled={disabled} style={[styles.month, m.month === draft?.month && styles.selected]} accessibilityRole="radio" accessibilityState={{ selected: m.month === draft?.month }} onPress={() => { if (draft) onChange?.({ ...draft, month: m.month, direction: null }); setMonthPickerOpen(false); }}>
+            <View style={styles.header}><Text style={[styles.monthName, { flex: 1 }]}>{formatPaymentMonthLabel(m.month)}</Text><Text style={m.isOverdue ? styles.error : styles.smallHint}>{m.isOverdue ? "Kechikkan" : { paid: "To‘langan", partial: "Qisman", unpaid: "To‘lanmagan" }[m.status]}</Text></View>
+            <Text style={styles.hint}>Muddat: {formatContractDate(m.dueDate)}</Text><Text style={styles.smallHint}>Reja: {formatMoney(m.scheduledAmount)} · To‘langan: {formatMoney(m.paidAmount)}</Text><Text style={styles.monthTitle}>Qolgan: {formatMoney(m.remainingAmount)}</Text>
+          </Pressable>} />
+        </View>
+      </View>
+    </Modal>
+  </View>;
+}
+const styles = StyleSheet.create({
+  warningBox: { backgroundColor: "#FFF3E8", borderWidth: 1, borderColor: "#F3D7B8", borderRadius: 12, padding: 13, gap: 7 },
+  warningTitle: { color: "#A65F28", fontSize: 13, fontWeight: "700" },
+  warningText: { color: "#A07852", fontSize: 12, lineHeight: 21 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10 },
+  refresh: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#EAF2FC" }, refreshText: { color: "#1677D2", fontSize: 23 },
+  fieldLabel: { color: "#718198", fontSize: 12, fontWeight: "600", marginTop: 2 },
+  monthTrigger: { minHeight: 60, padding: 13, borderWidth: 1, borderColor: "#D8E5F5", borderRadius: 12, backgroundColor: "white", flexDirection: "row", alignItems: "center", gap: 10 }, monthName: { color: "#34445A", fontSize: 15, fontWeight: "700" }, chevron: { color: "#1677D2", fontSize: 24 },
+  direction: { flex: 1, padding: 12, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: "#E0E7F0", backgroundColor: "white" }, smallHint: { color: "#8A99AC", fontSize: 11, lineHeight: 17 },
+  preview: { backgroundColor: "#EBF7F0", padding: 13, borderRadius: 12, gap: 10 }, previewRow: { flexDirection: "row", justifyContent: "space-between", gap: 10 }, previewAmount: { color: "#23815A", fontSize: 12, fontWeight: "700" },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(23,37,54,0.35)" }, sheet: { height: "75%", maxHeight: 650, paddingHorizontal: 20, paddingTop: 12, backgroundColor: "white", borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 18 }, handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: "#DDE5EF", alignSelf: "center" }, modalTitle: { color: "#172536", fontSize: 19, fontWeight: "800" },
+  box: { gap: 12, padding: 14, backgroundColor: "#F5F8FC", borderRadius: 14, marginVertical: 12 }, title: { color: "#34445A", fontSize: 15, fontWeight: "700" }, hint: { color: "#718198", fontSize: 12, lineHeight: 19 }, error: { color: "#C3333D", fontSize: 12, lineHeight: 19 }, link: { color: "#1677D2", fontSize: 13, paddingVertical: 8, fontWeight: "600" }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, choice: { flex: 1, alignItems: "center", minHeight: 46, justifyContent: "center", padding: 10, borderWidth: 1, borderColor: "#DDE5EF", borderRadius: 10, backgroundColor: "white" }, selected: { borderColor: "#1677D2", backgroundColor: "#EAF4FF" }, month: { padding: 12, borderWidth: 1, borderColor: "#E2E9F2", borderRadius: 12, backgroundColor: "white", gap: 8 }, monthTitle: { color: "#44576F", fontSize: 13, fontWeight: "600", lineHeight: 21 } });

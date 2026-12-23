@@ -11,7 +11,7 @@ import {
 } from "./monthlyPaymentNotifications";
 import { formatMoneyWithUnits } from "./money";
 import { PullRefreshControl } from "./PullRefresh";
-import NotificationShortcuts from "./NotificationShortcuts";
+import NotificationSwitcher from "./NotificationSwitcher";
 import { deleteStoredToken, getStoredToken } from "./session";
 import StaffFilterPicker from "./StaffFilterPicker";
 
@@ -104,10 +104,9 @@ export default function MonthlyPaymentNotificationsPage() {
     keyboardShouldPersistTaps="handled"
     refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshKey((current) => current + 1); }} />}
   >
-    <Pressable onPress={() => router.back()} accessibilityRole="button"><Text style={styles.link}>‹ Bosh sahifa</Text></Pressable>
+    <View style={styles.headerRow}><Pressable onPress={() => router.back()} accessibilityRole="button"><Text style={styles.link}>‹ Bosh sahifa</Text></Pressable><NotificationSwitcher exclude="monthly" /></View>
     <Text style={styles.title}>Oylik to‘lov bildirishnomalari</Text>
     <Text style={styles.muted}>Toshkent vaqti bo‘yicha oy boshidan hisoblanadi.</Text>
-    <NotificationShortcuts refreshKey={refreshKey} />
 
     <View style={styles.monthRow}>
       <Pressable style={styles.monthButton} onPress={() => changeMonth(-1)} accessibilityRole="button" accessibilityLabel="Oldingi oy"><Text style={styles.link}>‹</Text></Pressable>
@@ -155,6 +154,7 @@ export default function MonthlyPaymentNotificationsPage() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   content: { paddingHorizontal: 18, gap: 13, maxWidth: 620, width: "100%", alignSelf: "center" },
   title: { color: "#172536", fontSize: 24, fontWeight: "800" },

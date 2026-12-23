@@ -6,6 +6,9 @@ import { formatMoney, type Customer, type CustomerPayment, type PaymentMethod } 
 import MoneyInput from "./MoneyInput";
 import { parseMoney } from "./money";
 import PaymentMethodFields from "./PaymentMethodFields";
+import AllocationEditor, { AllocationSummary, usePaymentSchedule } from "./AllocationEditor";
+import { requireApprovedAllocation, type AllocationDraft, type PaymentPreview } from "./paymentAllocation";
+import usePaymentPreview from "./usePaymentPreview";
 import { paymentDetailsError, paymentExtraFields, type PaymentOptions } from "./paymentOptions";
 
 type Props = {
@@ -18,7 +21,7 @@ type Props = {
   onConflict: () => void;
 };
 
-type PendingChange = { body: Record<string, unknown>; nextAmount: number; paymentId: string };
+type PendingChange = { body: Record<string, unknown>; nextAmount: number; paymentId: string; preview: PaymentPreview | null };
 type PaymentEditResponse = {
   payment: CustomerPayment;
   customer: Customer;
@@ -42,6 +45,11 @@ export default function PaymentEditModal({ customer, payment, token, options, on
   const amountInputRef = useRef<TextInput>(null);
   const blurTargetRef = useRef<View | null>(null);
   const [amount, setAmount] = useState(String(payment.amount));
+  const [editAllocation, setEditAllocation] = useState(false);
+  const [allocation, setAllocation] = useState<AllocationDraft>(() => ({ mode: payment.allocationMode === "manual" ? "manual" : "selected_month", month: payment.forMonth ?? "", direction: payment.overflowDirection ?? null, amounts: Object.fromEntries((payment.allocations ?? []).map(a => [a.month, String(a.amount)])) }));
+  const scheduleState = usePaymentSchedule(payment.type === "initial" ? null : token, customer.mijoz_id, customer, payment.paymentId || payment.id);
+  const needsAllocation = payment.type !== "initial" && (editAllocation || parseMoney(amount) !== payment.amount);
+  const allocationPreview = usePaymentPreview(token, customer.mijoz_id, allocation, parseMoney(amount) ?? 0, needsAllocation && !!scheduleState.schedule && !scheduleState.loading, scheduleState.schedule, payment.paymentId || payment.id);
   const [reason, setReason] = useState("");
   const [editMethod, setEditMethod] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
@@ -51,6 +59,7 @@ export default function PaymentEditModal({ customer, payment, token, options, on
   const [saving, setSaving] = useState(false);
   const [pendingChange, setPendingChange] = useState<PendingChange | null>(null);
   const [error, setError] = useState("");
+  const saveDisabled = saving || (needsAllocation && (!allocationPreview.preview?.canSubmit || allocationPreview.preview.requiresDirection || allocationPreview.loading));
 
   function close() {
     if (saving) return;
@@ -78,13 +87,18 @@ export default function PaymentEditModal({ customer, payment, token, options, on
       ...(nextAmount !== payment.amount ? { amount: nextAmount } : {}),
       ...(editMethod && method ? { method, ...paymentExtraFields(method, cardNumber, provider, providerName) } : {}),
     };
+    if (needsAllocation) {
+      try {
+        Object.assign(body, requireApprovedAllocation(allocationPreview));
+      } catch(e) { setError(e instanceof Error ? e.message : "Taqsimotni tekshiring."); return; }
+    }
     if (!Object.keys(body).length) { close(); return; }
     if (reason.trim()) body.reason = reason.trim();
     const paymentId = payment.paymentId || payment.id;
     if (!/^[a-f\d]{24}$/i.test(paymentId)) { setError("To‘lov IDsi noto‘g‘ri."); return; }
     Keyboard.dismiss();
     setError("");
-    setPendingChange({ body, nextAmount, paymentId });
+    setPendingChange({ body, nextAmount, paymentId, preview: needsAllocation ? allocationPreview.preview : null });
   }
 
   async function confirmSave() {
@@ -99,7 +113,13 @@ export default function PaymentEditModal({ customer, payment, token, options, on
       });
       onSaved(result.customer);
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) scheduleState.reload();
       if (cause instanceof ApiError && cause.status === 409) onConflict();
+      if (cause instanceof ApiError && cause.data?.code === "DIRECTION_REQUIRED") {
+        setEditAllocation(true);
+        setAllocation(current => ({ ...current, direction: null }));
+      }
+      allocationPreview.reload();
       setError(cause instanceof Error ? cause.message : "To‘lov tahrirlanmadi.");
       setPendingChange(null);
     } finally {
@@ -125,6 +145,10 @@ export default function PaymentEditModal({ customer, payment, token, options, on
           <Text style={styles.description}>{formatMoney(payment.amount)} · {payment.paymentId || payment.id}</Text>
           <Text style={styles.label}>Summa</Text>
           <MoneyInput inputRef={amountInputRef} value={amount} onChangeText={value => { setAmount(value); setError(""); }} editable={!saving} />
+          {payment.type !== "initial" && <>
+            <Pressable disabled={saving} onPress={() => { if (editAllocation) setAllocation({ mode: payment.allocationMode === "manual" ? "manual" : "selected_month", month: payment.forMonth ?? "", direction: payment.overflowDirection ?? null, amounts: Object.fromEntries((payment.allocations ?? []).map(a => [a.month, String(a.amount)])) }); setEditAllocation(v => !v); }}><Text style={styles.link}>{editAllocation ? "Taqsimot tanlovini yig‘ish" : "Oylar taqsimotini o‘zgartirish"}</Text></Pressable>
+            {needsAllocation ? <AllocationEditor state={scheduleState} draft={allocation} onChange={value => { setAllocation(value); setError(""); }} amount={parseMoney(amount) ?? 0} disabled={saving} previewState={allocationPreview} /> : <Text style={styles.hint}>{payment.allocationMode === "selected_month" ? "Summa o‘zgarsa, tanlangan oy uchun taqsimot qayta tekshiriladi." : "Summa o‘zgarsa, yangi to‘liq taqsimotni kiriting."}</Text>}
+          </>}
           <View style={styles.field}>
             <Text style={styles.label}>Tahrirlash sababi (ixtiyoriy)</Text>
             <TextInput style={styles.reasonInput} value={reason} onChangeText={setReason} maxLength={500} multiline placeholder="Masalan: summa noto‘g‘ri kiritilgan" editable={!saving} accessibilityLabel="Tahrirlash sababi" />
@@ -139,7 +163,7 @@ export default function PaymentEditModal({ customer, payment, token, options, on
           {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
           <View style={styles.actions}>
             <Pressable style={styles.cancel} onPress={close} disabled={saving} accessibilityRole="button"><Text style={styles.cancelText}>Qaytish</Text></Pressable>
-            <Pressable style={[styles.save, saving && styles.disabled]} onPress={save} disabled={saving} accessibilityRole="button"><Text style={styles.saveText}>{saving ? "Saqlanmoqda..." : "Saqlash"}</Text></Pressable>
+            <Pressable style={[styles.save, saveDisabled && styles.disabled]} onPress={save} disabled={saveDisabled} accessibilityRole="button"><Text style={styles.saveText}>{saving ? "Saqlanmoqda..." : allocationPreview.loading ? "Tekshirilmoqda..." : "Saqlash"}</Text></Pressable>
           </View>
         </Pressable>
         </Pressable>
@@ -156,6 +180,7 @@ export default function PaymentEditModal({ customer, payment, token, options, on
             <View style={styles.amountRow}><Text style={styles.amountCaption}>Yangi summa</Text><Text style={styles.newAmountValue}>{formatMoney(pendingChange.nextAmount)}</Text></View>
           </View>}
           <Text style={styles.confirmWarning}>{changeWarning}</Text>
+          {pendingChange.preview && <AllocationSummary state={{ preview: pendingChange.preview, loading: false, error: "" }} />}
           <View style={styles.confirmActions}>
             <Pressable style={styles.cancel} onPress={() => setPendingChange(null)} disabled={saving} accessibilityRole="button"><Text style={styles.cancelText}>Yo‘q</Text></Pressable>
             <Pressable style={[styles.save, saving && styles.disabled]} onPress={() => void confirmSave()} disabled={saving} accessibilityRole="button"><Text style={styles.saveText}>{saving ? "Saqlanmoqda..." : "Ha, saqlash"}</Text></Pressable>

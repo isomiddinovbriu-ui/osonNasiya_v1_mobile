@@ -19,12 +19,11 @@ import LoadingMark from "./LoadingMark";
 import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
 
-type Mode = "groups" | "sections" | "products";
+type Mode = "groups" | "products";
 
 export default function CatalogPage({ mode }: { mode: Mode }) {
   const params = useLocalSearchParams<{
     groupId?: string;
-    sectionId?: string;
   }>();
   const insets = useSafeAreaInsets();
   const [token, setToken] = useState<string | null>(null);
@@ -43,12 +42,10 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
   const [createCategoryRequest, setCreateCategoryRequest] = useState(0);
   const [sessionRequest, setSessionRequest] = useState(0);
   const [groupSearch, setGroupSearch] = useState("");
-  const [sectionSearch, setSectionSearch] = useState("");
-  const catalogSearch = mode === "groups" ? groupSearch : sectionSearch;
-  const setCatalogSearch =
-    mode === "groups" ? setGroupSearch : setSectionSearch;
+  const catalogSearch = groupSearch;
+  const setCatalogSearch = setGroupSearch;
   const hasCategorySearch =
-    (mode === "groups" || mode === "sections") &&
+    (mode === "groups") &&
     !!token &&
     !checking &&
     !error;
@@ -142,7 +139,7 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
           >
             <Text style={styles.backText}>‹ Orqaga</Text>
           </Pressable>
-          {(mode === "groups" || mode === "sections") &&
+          {(mode === "groups") &&
             !!token &&
             !checking &&
             !error && (
@@ -155,14 +152,12 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
                 disabled={mutationBusy}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  mode === "groups"
-                    ? "Yangi guruh yaratish"
-                    : "Yangi bo'lim yaratish"
+                  "Yangi guruh yaratish"
                 }
               >
                 <Text style={styles.addGroupIcon}>+</Text>
                 <Text style={styles.addGroupText}>
-                  {mode === "groups" ? "Yangi guruh" : "Yangi bo'lim"}
+                  Yangi guruh
                 </Text>
               </Pressable>
             )}
@@ -192,11 +187,7 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
       >
         <View>
           <Text style={styles.title}>
-            {mode === "groups"
-              ? "Guruhlar"
-              : mode === "sections"
-                ? "Bo'limlar"
-                : "Mahsulotlar"}
+            {mode === "groups" ? "Guruhlar" : "Mahsulotlar"}
           </Text>
         </View>
         {hasCategorySearch && (
@@ -216,17 +207,13 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
                 value={catalogSearch}
                 onChangeText={setCatalogSearch}
                 placeholder={
-                  mode === "groups"
-                    ? "Guruh nomini qidiring"
-                    : "Bo'lim nomini qidiring"
+                  "Guruh nomini qidiring"
                 }
                 placeholderTextColor="#8A98A8"
                 maxLength={100}
                 autoCorrect={false}
                 accessibilityLabel={
-                  mode === "groups"
-                    ? "Guruh nomi bo'yicha qidirish"
-                    : "Bo'lim nomi bo'yicha qidirish"
+                  "Guruh nomi bo'yicha qidirish"
                 }
               />
               {!!catalogSearch && (
@@ -259,14 +246,9 @@ export default function CatalogPage({ mode }: { mode: Mode }) {
             initialGroupId={
               typeof params.groupId === "string" ? params.groupId : null
             }
-            initialSectionId={
-              typeof params.sectionId === "string" ? params.sectionId : null
-            }
             onSessionExpired={handleSessionExpired}
             refreshRequest={refreshRequest}
             onRefreshComplete={onRefreshComplete}
-            sectionSearch={sectionSearch}
-            onSectionSearchChange={setSectionSearch}
             groupSearch={groupSearch}
           />
         ) : null}

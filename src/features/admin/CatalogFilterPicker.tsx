@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, apiRequest } from "./api";
+import useGroupProducts from "./useGroupProducts";
 
-type Category = { id: string; name: string; parentId: string | null };
+type Category = { id: string; name: string };
 type Region = { id: string; name: string };
 type Product = { id: string; universalId: string; categoryId: string; name: string; title?: string };
 
-export type CatalogFilterValues = { regionId: string; groupId: string; sectionId: string; productId: string };
+export type CatalogFilterValues = { regionId: string; groupId: string; productId: string };
 type PickerKey = keyof CatalogFilterValues;
 type Option = { id: string; name: string; detail?: string };
 const visibleOptionLimit = 3;
@@ -46,24 +47,22 @@ export default function CatalogFilterPicker({ token, values, onChange, onSession
 
   useEffect(() => { void Promise.resolve().then(load); }, [load, refreshKey]);
 
-  const groups = categories.filter((item) => item.parentId === null);
-  const sections = categories.filter((item) => item.parentId !== null && (values.groupId === "" || item.parentId === values.groupId));
-  const visibleProducts = products.filter((item) => values.sectionId === "" || item.categoryId === values.sectionId);
+  const groups = categories;
+  const groupProducts = useGroupProducts<Product>(token, values.groupId || null, products, onSessionExpired);
+  const visibleProducts = values.groupId ? groupProducts.products : products;
   const options: Record<PickerKey, Option[]> = {
     regionId: regions,
     groupId: groups,
-    sectionId: sections.map((item) => ({ ...item, detail: groups.find((group) => group.id === item.parentId)?.name })),
     productId: visibleProducts.map((item) => ({
       id: item.id,
       name: item.name,
       detail: [item.universalId, item.title].filter(Boolean).join(" · "),
     })),
   };
-  const labels: Record<PickerKey, string> = { regionId: "Hudud", groupId: "Guruh", sectionId: "Bo'lim", productId: "Mahsulot" };
+  const labels: Record<PickerKey, string> = { regionId: "Hudud", groupId: "Guruh", productId: "Mahsulot" };
   const selectedNames: Record<PickerKey, string> = {
     regionId: regions.find((item) => item.id === values.regionId)?.name ?? "Barchasi",
     groupId: groups.find((item) => item.id === values.groupId)?.name ?? "Barchasi",
-    sectionId: categories.find((item) => item.id === values.sectionId)?.name ?? "Barchasi",
     productId: (() => {
       const product = products.find((item) => item.id === values.productId);
       return product ? `${product.name} · ${product.universalId}` : "Barchasi";
@@ -72,15 +71,10 @@ export default function CatalogFilterPicker({ token, values, onChange, onSession
 
   function select(key: PickerKey, id: string) {
     if (key === "regionId") onChange({ regionId: id });
-    if (key === "groupId") onChange({ groupId: id, sectionId: "", productId: "" });
-    if (key === "sectionId") {
-      const section = categories.find((item) => item.id === id);
-      onChange({ groupId: section?.parentId ?? values.groupId, sectionId: id, productId: "" });
-    }
+    if (key === "groupId") onChange({ groupId: id, productId: "" });
     if (key === "productId") {
       const product = products.find((item) => item.id === id);
-      const section = categories.find((item) => item.id === product?.categoryId);
-      onChange({ groupId: section?.parentId ?? values.groupId, sectionId: product?.categoryId ?? values.sectionId, productId: id });
+      onChange({ groupId: product?.categoryId ?? values.groupId, productId: id });
     }
     setActive(null); setSearch("");
   }
@@ -89,7 +83,9 @@ export default function CatalogFilterPicker({ token, values, onChange, onSession
   if (error) return <View><Text style={styles.error} accessibilityRole="alert">{error}</Text><Pressable onPress={() => setRefreshKey((value) => value + 1)} accessibilityRole="button"><Text style={styles.link}>Qayta yuklash</Text></Pressable></View>;
 
   return <View>
-    {(["regionId", "groupId", "sectionId", "productId"] as const).map((key) => {
+    {groupProducts.loading && <Text style={styles.hint}>Guruh mahsulotlari yuklanmoqda...</Text>}
+    {!!groupProducts.error && <View><Text style={styles.error}>{groupProducts.error}</Text><Pressable onPress={groupProducts.reload} accessibilityRole="button"><Text style={styles.link}>Qayta yuklash</Text></Pressable></View>}
+    {(["regionId", "groupId", "productId"] as const).map((key) => {
       const expanded = active === key;
       const term = search.trim().toLocaleLowerCase();
       const matches = options[key].filter((item) => `${item.name} ${item.detail ?? ""}`.toLocaleLowerCase().includes(term));

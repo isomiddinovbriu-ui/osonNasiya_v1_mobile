@@ -291,6 +291,35 @@ export default function DashboardStats({ user, refreshKey }: { user: User; refre
     });
   }
 
+  const salesSection = sales && <View style={[user.role === "yiguvchi" && styles.collectionsSection, loading && styles.stale]}>
+      <View style={[styles.sectionHeader, styles.salesHeader]}>
+        <View style={[styles.sectionNumber, styles.salesNumber]}><Text style={styles.sectionNumberText}>{user.role === "yiguvchi" ? "02" : "01"}</Text></View>
+        <View style={styles.sectionHeadingText}>
+          <Text style={styles.sectionTitle}>{admin ? "Savdo statistikasi" : "Mening savdolarim"}</Text>
+          <Text style={styles.sectionSubtitle}>{admin ? "Sotilgan summa va qolgan to‘lovlar" : "Siz yaratgan savdolar va ularning qoldig‘i"}</Text>
+        </View>
+      </View>
+      <Pressable onPress={() => router.push("/customers")} accessibilityRole="button" accessibilityLabel="Jami sotilgan summa, mijozlar sahifasini ochish">
+        <StatCard title="Jami sotilgan summa" amount={sales.soldAmount} detail={`${sales.fullyPaidCount} / ${sales.salesCount} ta savdo to‘liq to‘langan`} tint="#FDEDF2" />
+      </Pressable>
+      <StatCard title="To‘lanmagan summa" amount={sales.remainingAmount} detail={`${sales.remainingCustomerCount} / ${sales.salesCount} ta savdoda qoldiq bor`} tint="#E7F5FC" />
+      <StatCard title="Bu oy to‘lanishi kerak" amount={sales.month.dueRemainingAmount} detail={`Qolgan summa · ${sales.month.dueCustomerCount} kishi`} tint="#F2FBE9" />
+      <View style={styles.explainerCard}><Text style={styles.explainer}>Bu oylik qoldiq summa. Qabul qilingan pullar alohida bo‘limda ko‘rsatiladi.</Text></View>
+    </View>;
+  const collectionSection = collections && <View style={[user.role !== "yiguvchi" && styles.collectionsSection, loading && styles.stale]}>
+      <View style={[styles.sectionHeader, styles.collectionsHeader]}>
+        <View style={[styles.sectionNumber, styles.collectionsNumber]}><Text style={styles.sectionNumberText}>{user.role === "yiguvchi" ? "01" : "02"}</Text></View>
+        <View style={styles.sectionHeadingText}>
+          <Text style={styles.sectionTitle}>{admin ? "Qabul qilingan pullar" : "Qabul qilgan pullarim"}</Text>
+          <Text style={styles.sectionSubtitle}>{admin ? "Pulni qabul qilgan xodim bo‘yicha" : "Shaxsan siz qabul qilgan to‘lovlar"}</Text>
+        </View>
+      </View>
+      <CollectionCard title="Jami qabul qilingan" value={collections.allTime} tint="#EEF3FF" />
+      <CollectionCard title="Bu oy qabul qilingan" value={collections.month} tint="#EBF8F4" paidBreakdown={monthBreakdownMatches ? monthPaid : undefined} onOpenPaidCategory={monthBreakdownMatches && admin && !createdBy ? openSalesPayments : undefined} />
+      <CollectionCard title="Bugun qabul qilingan" value={collections.today} tint="#FFF2E9" onOpenPayments={openTodayCollections} />
+      <View style={styles.explainerCard}><Text style={styles.explainer}>Bu yerda tanlangan davrda amalda qabul qilingan pul ko‘rsatiladi. Summa boshlang‘ich va keyingi to‘lovlarni o‘z ichiga oladi.</Text></View>
+    </View>;
+
   return <View style={styles.container}>
     <View style={styles.headingRow}>
       <View style={styles.headingText}>
@@ -325,35 +354,7 @@ export default function DashboardStats({ user, refreshKey }: { user: User; refre
     {!!error && <View style={styles.errorCard}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text><Pressable onPress={() => setRetryKey((current) => current + 1)} accessibilityRole="button"><Text style={styles.retryText}>Qayta urinish</Text></Pressable></View>}
     {loading && !sales && <Text style={styles.loadingText}>Statistika yuklanmoqda...</Text>}
 
-    {sales && <View style={loading ? styles.stale : undefined}>
-      <View style={[styles.sectionHeader, styles.salesHeader]}>
-        <View style={[styles.sectionNumber, styles.salesNumber]}><Text style={styles.sectionNumberText}>01</Text></View>
-        <View style={styles.sectionHeadingText}>
-          <Text style={styles.sectionTitle}>{admin ? "Savdo statistikasi" : "Mening savdolarim"}</Text>
-          <Text style={styles.sectionSubtitle}>{admin ? "Sotilgan summa va qolgan to‘lovlar" : "Siz yaratgan savdolar va ularning qoldig‘i"}</Text>
-        </View>
-      </View>
-      <Pressable onPress={() => router.push("/customers")} accessibilityRole="button" accessibilityLabel="Jami sotilgan summa, mijozlar sahifasini ochish">
-        <StatCard title="Jami sotilgan summa" amount={sales.soldAmount} detail={`${sales.fullyPaidCount} / ${sales.salesCount} ta savdo to‘liq to‘langan`} tint="#FDEDF2" />
-      </Pressable>
-      <StatCard title="To‘lanmagan summa" amount={sales.remainingAmount} detail={`${sales.remainingCustomerCount} / ${sales.salesCount} ta savdoda qoldiq bor`} tint="#E7F5FC" />
-      <StatCard title="Bu oy to‘lanishi kerak" amount={sales.month.dueRemainingAmount} detail={`Qolgan summa · ${sales.month.dueCustomerCount} kishi`} tint="#F2FBE9" />
-      <View style={styles.explainerCard}><Text style={styles.explainer}>Bu oylik qoldiq summa. Qabul qilingan pullar pastdagi bo‘limda ko‘rsatiladi.</Text></View>
-    </View>}
-
-    {collections && <View style={[styles.collectionsSection, loading && styles.stale]}>
-      <View style={[styles.sectionHeader, styles.collectionsHeader]}>
-        <View style={[styles.sectionNumber, styles.collectionsNumber]}><Text style={styles.sectionNumberText}>02</Text></View>
-        <View style={styles.sectionHeadingText}>
-          <Text style={styles.sectionTitle}>{admin ? "Qabul qilingan pullar" : "Qabul qilgan pullarim"}</Text>
-          <Text style={styles.sectionSubtitle}>{admin ? "Pulni qabul qilgan xodim bo‘yicha" : "Shaxsan siz qabul qilgan to‘lovlar"}</Text>
-        </View>
-      </View>
-      <CollectionCard title="Jami qabul qilingan" value={collections.allTime} tint="#EEF3FF" />
-      <CollectionCard title="Bu oy qabul qilingan" value={collections.month} tint="#EBF8F4" paidBreakdown={monthBreakdownMatches ? monthPaid : undefined} onOpenPaidCategory={monthBreakdownMatches && admin && !createdBy ? openSalesPayments : undefined} />
-      <CollectionCard title="Bugun qabul qilingan" value={collections.today} tint="#FFF2E9" onOpenPayments={openTodayCollections} />
-      <View style={styles.explainerCard}><Text style={styles.explainer}>Bu yerda tanlangan davrda amalda qabul qilingan pul ko‘rsatiladi. Summa boshlang‘ich va keyingi to‘lovlarni o‘z ichiga oladi.</Text></View>
-    </View>}
+    {user.role === "yiguvchi" ? <>{collectionSection}{salesSection}</> : <>{salesSection}{collectionSection}</>}
   </View>;
 }
 

@@ -7,7 +7,7 @@ import { ApiError, getAuthSession } from "./api";
 import { formatDate } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
-import NotificationShortcuts from "./NotificationShortcuts";
+import NotificationSwitcher from "./NotificationSwitcher";
 import {
   getProductNotifications,
   markAllProductNotificationsRead,
@@ -123,7 +123,7 @@ export default function ProductNotificationsPage() {
     <FullScreenLoading active={refreshing || actionBusy} message={actionBusy ? actionMessage : "Yangilanmoqda…"}>
       <View style={styles.screen}>
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-          <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back} accessibilityRole="button"><Text style={styles.link}>‹ Orqaga</Text></Pressable>
+          <View style={styles.headerRow}><Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back} accessibilityRole="button"><Text style={styles.link}>‹ Orqaga</Text></Pressable><NotificationSwitcher exclude="products" /></View>
           <Text style={styles.title}>Mahsulot yangiliklari</Text>
           <Text style={styles.subtitle}>{result?.unreadCount ?? 0} ta o‘qilmagan bildirishnoma</Text>
         </View>
@@ -134,7 +134,6 @@ export default function ProductNotificationsPage() {
           refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={refresh} />}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListHeaderComponent={<View style={styles.listHeader}>
-            <NotificationShortcuts exclude="products" refreshKey={refreshKey} />
             <View style={styles.filters}>{filters.map((option) => <Pressable key={option.value} disabled={actionBusy} onPress={() => { setFilter(option.value); setPage(1); }} style={[styles.filter, filter === option.value && styles.filterSelected]} accessibilityRole="radio" accessibilityState={{ selected: filter === option.value }}><Text style={[styles.filterText, filter === option.value && styles.filterTextSelected]}>{option.label}</Text></Pressable>)}</View>
             <View style={styles.summaryRow}>
               <Text style={styles.muted}>Jami: {result?.total ?? 0}</Text>
@@ -145,7 +144,7 @@ export default function ProductNotificationsPage() {
           renderItem={({ item }) => <Pressable onPress={() => open(item)} disabled={actionBusy} style={({ pressed }) => [styles.card, !item.is_read && styles.unreadCard, pressed && styles.disabled]} accessibilityRole="button" accessibilityLabel={`${item.is_read ? "O‘qilgan" : "Yangi"}. ${item.productName}. Mahsulotni ochish`}>
             <View style={styles.cardTop}>
               <View style={styles.productIcon}><SymbolView name={{ ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" }} tintColor="#7654B5" size={21} /></View>
-              <Text style={styles.productName}>{item.productTitle || item.productName}</Text>
+              <Text style={styles.productName}>{item.productName || item.productTitle}</Text>
               {!item.is_read && <View style={styles.unreadDot} />}
             </View>
             <Text style={styles.body}>{item.actorName?.trim() || (item.actorRole === "org_admin" ? "Boshliq" : "Mahsulot yaratuvchi")} {item.productName} mahsulotini yaratdi.</Text>
@@ -161,6 +160,7 @@ export default function ProductNotificationsPage() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   header: { paddingHorizontal: 18, paddingBottom: 18, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E8EDF4" },
   back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },

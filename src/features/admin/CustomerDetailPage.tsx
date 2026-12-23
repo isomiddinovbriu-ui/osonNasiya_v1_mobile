@@ -21,7 +21,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getCustomerProgress } from "./customerProgress";
 import {
-  formatContractDate,
   formatDate,
   formatMoney,
   validPaymentMonth,
@@ -30,11 +29,19 @@ import {
   type PaymentMethod,
 } from "./customers";
 import { getDailyPlans, isObjectId } from "./dailyPlans";
+import CustomerSchedule from "./CustomerSchedule";
+import { roleLabel } from "./roleLabels";
 import LoadingMark from "./LoadingMark";
+import { SuccessToast } from "./FullScreenLoading";
 import { formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
 import PaymentMethodFields, { ProviderIcon } from "./PaymentMethodFields";
 import PaymentEditModal from "./PaymentEditModal";
+import AllocationEditor, { AllocationSummary, usePaymentSchedule } from "./AllocationEditor";
+import { emptyAllocation, requireApprovedAllocation } from "./paymentAllocation";
+import usePaymentPreview from "./usePaymentPreview";
+import { formatPhoneNumber } from "./phoneInput";
+import PaymentContext from "./PaymentContext";
 import AssignmentSelection from "./AssignmentSelection";
 import { assignmentChoices, type AssignmentChoice } from "./assignments";
 import {
@@ -58,18 +65,11 @@ type ProductItem = NamedItem & { title?: string };
 type DetailNames = {
   region: string;
   group: string;
-  section: string;
   product: string;
   users: Record<string, string>;
 };
 type PaymentAttempt = { path: string; key: string; body: string };
 const unavailable = "Ma’lumot topilmadi";
-const roleNames = {
-  super_admin: "Super admin",
-  org_admin: "Tashkilot admini",
-  sotuvchi: "Sotuvchi",
-  yiguvchi: "Yig'uvchi",
-};
 const monthNames = [
   "Yanvar",
   "Fevral",
@@ -85,11 +85,13 @@ const monthNames = [
   "Dekabr",
 ];
 const paymentStepTitles = [
-  "Summa",
+  "To‘lov summasi",
+  "Oylarga taqsimlash",
   "To‘lov usuli",
   "Tekshirish",
 ] as const;
-const paymentStepLabels = ["Summa", "Usul", "Tekshiruv"] as const;
+const paymentStepLabels = ["Summa", "Taqsimot", "Usul", "Tekshiruv"] as const;
+type PaymentStep = 1 | 2 | 3 | 4;
 
 function formatPaymentMonth(value: string) {
   if (!validPaymentMonth(value)) return value;
@@ -145,10 +147,7 @@ async function resolveDetailNames(
     group:
       categoryList.find((item) => item.id === customer.groupId)?.name ||
       unavailable,
-    section:
-      categoryList.find((item) => item.id === customer.sectionId)?.name ||
-      unavailable,
-    product: product?.title || product?.name || customer.productName,
+    product: product?.name?.trim() || customer.productName,
     users: userNames,
   };
 }
@@ -168,7 +167,7 @@ export default function CustomerDetailPage({
   const [assignmentOptions, setAssignmentOptions] = useState<AssignmentChoice[] | null>(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [detailNames, setDetailNames] = useState<DetailNames | null>(null);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isOrgAdmin, setIsOrgAdmin] = useState(false);
   const [role, setRole] = useState<User["role"] | null>(null);
   const [currentUserId, setCurrentUserId] = useState("");
   const [ownedPlanIds, setOwnedPlanIds] = useState<string[]>([]);
@@ -189,15 +188,22 @@ export default function CustomerDetailPage({
   const [provider, setProvider] = useState("");
   const [providerName, setProviderName] = useState("");
   const [paymentToken, setPaymentToken] = useState<string | null>(null);
+  const [allocation, setAllocation] = useState(emptyAllocation);
+  const scheduleState = usePaymentSchedule(paymentToken, customer?.mijoz_id, customer);
   const paymentOptions = usePaymentOptions(paymentToken);
   const [paymentError, setPaymentError] = useState("");
   const [paymentNotice, setPaymentNotice] = useState("");
+  const [paymentSuccess, setPaymentSuccess] = useState<{ id: number; message: string } | null>(null);
+  const dismissPaymentSuccess = useCallback((id: number) => setPaymentSuccess(current => current?.id === id ? null : current), []);
   const [retryPayment, setRetryPayment] = useState(false);
   const [savingPayment, setSavingPayment] = useState(false);
   const [confirmPaymentOpen, setConfirmPaymentOpen] = useState(false);
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
-  const [paymentStep, setPaymentStep] = useState<0 | 1 | 2 | 3>(0);
-  const [furthestPaymentStep, setFurthestPaymentStep] = useState<1 | 2 | 3>(1);
+  const [paymentStep, setPaymentStep] = useState<0 | PaymentStep>(0);
+  const [furthestPaymentStep, setFurthestPaymentStep] = useState<PaymentStep>(1);
+  const allocationPreview = usePaymentPreview(paymentToken, customer?.mijoz_id, allocation, parseMoney(amount) ?? 0, paymentsOnly && paymentStep >= 2 && !!scheduleState.schedule && !scheduleState.loading, scheduleState.schedule);
+  const paymentActionDisabled = savingPayment || (paymentStep === 0 && loading) ||
+    (paymentStep >= 2 && !retryPayment && (!allocationPreview.preview?.canSubmit || allocationPreview.preview.requiresDirection || allocationPreview.loading));
   const scrollRef = useRef<ScrollView>(null);
   const paymentBlurTargetRef = useRef<View | null>(null);
   const voidReasonInputRef = useRef<TextInput>(null);
@@ -242,7 +248,7 @@ export default function CustomerDetailPage({
     return () => subscription.remove();
   }, [selectedCard]);
 
-  function goToPaymentStep(target: 1 | 2 | 3) {
+  function goToPaymentStep(target: PaymentStep) {
     if (
       savingPayment ||
       retryPayment ||
@@ -259,6 +265,7 @@ export default function CustomerDetailPage({
     if (paymentRequestInFlight.current) return;
     setPaymentError("");
     if (paymentStep === 0) {
+      setAllocation(emptyAllocation());
       setPaymentNotice("");
       setFurthestPaymentStep(1);
       setPaymentStep(1);
@@ -278,11 +285,25 @@ export default function CustomerDetailPage({
         return;
       }
       Keyboard.dismiss();
-      setFurthestPaymentStep((current) => Math.max(current, 2) as 2 | 3);
+      setFurthestPaymentStep((current) => Math.max(current, 2) as PaymentStep);
       setPaymentStep(2);
       return;
     }
+    if (paymentStep >= 2 && !retryPayment) {
+      try {
+        requireApprovedAllocation(allocationPreview);
+      } catch (e) {
+        setPaymentError(e instanceof Error ? e.message : "Taqsimotni tekshiring.");
+        return;
+      }
+    }
     if (paymentStep === 2) {
+      Keyboard.dismiss();
+      setFurthestPaymentStep((current) => Math.max(current, 3) as PaymentStep);
+      setPaymentStep(3);
+      return;
+    }
+    if (paymentStep === 3) {
       const detailsError = paymentDetailsError(
         method,
         cardNumber,
@@ -295,8 +316,8 @@ export default function CustomerDetailPage({
         return;
       }
       Keyboard.dismiss();
-      setFurthestPaymentStep(3);
-      setPaymentStep(3);
+      setFurthestPaymentStep(4);
+      setPaymentStep(4);
       return;
     }
     if (savingPayment) return;
@@ -338,7 +359,7 @@ export default function CustomerDetailPage({
         getAuthSession({ headers }),
       ]);
       if (version !== loadVersion.current) return;
-      setIsSuperAdmin(session.user.role === "org_admin");
+      setIsOrgAdmin(session.user.role === "org_admin");
       setRole(session.user.role);
       setCurrentUserId(session.user.id);
       setCustomer(result.customer);
@@ -432,9 +453,12 @@ export default function CustomerDetailPage({
         setPaymentError(detailsError);
         return;
       }
+      let allocationPayload;
+      try { allocationPayload = requireApprovedAllocation(allocationPreview); }
+      catch (e) { setPaymentError(e instanceof Error ? e.message : "Taqsimotni tekshiring."); return; }
       body = JSON.stringify({
-        amount: paymentAmount,
         method,
+        ...allocationPayload,
         ...(!assignmentId && selectedAssignmentId ? { assignmentId: selectedAssignmentId } : {}),
         ...paymentExtraFields(method!, cardNumber, provider, providerName),
       });
@@ -467,6 +491,7 @@ export default function CustomerDetailPage({
         body: attempt.body,
       });
       paymentAttempt.current = null;
+      setPaymentSuccess({ id: Date.now(), message: `To‘lov qabul qilindi\n${formatMoney(result.payment.amount)}` });
       setRetryPayment(false);
       setAmount("");
       setMethod(null);
@@ -477,6 +502,7 @@ export default function CustomerDetailPage({
       setFurthestPaymentStep(1);
       setCustomer(result.customer);
       setSelectedAssignmentId("");
+      setAllocation(emptyAllocation());
       setPaymentNotice(result.payment.assignmentWarning ? "Yopilgan reja sahifasidan to‘lov qabul qilindi. Pul oddiy tushumga yozildi." : result.payment.assignmentId ? "To‘lov boshliq belgilagan rejaga biriktirildi." : result.payment.dailyPlanId ? "To‘lov saqlandi va mos kunlik rejangizga biriktirildi." : "To‘lov rejasiz saqlandi.");
       try {
         const latest = await apiRequest<{ customer: Customer }>(
@@ -492,6 +518,7 @@ export default function CustomerDetailPage({
         );
       }
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) scheduleState.reload();
       const choices = assignmentChoices(cause);
       if (choices) { paymentAttempt.current = null; setRetryPayment(false); setAssignmentOptions(choices); return; }
       if (cause instanceof ApiError && cause.status === 401) {
@@ -509,6 +536,10 @@ export default function CustomerDetailPage({
               : "To‘lov saqlanmadi.",
         );
         if (cause instanceof ApiError && cause.status === 409) {
+          setPaymentStep(2);
+          setFurthestPaymentStep(2);
+          if (cause.data?.code === "DIRECTION_REQUIRED") setAllocation(current => ({ ...current, direction: null }));
+          allocationPreview.reload();
           const token = await getStoredToken();
           if (token) {
             const latest = await apiRequest<{ customer: Customer }>(
@@ -638,7 +669,7 @@ export default function CustomerDetailPage({
           onPress={() => {
             if (savingPayment || retryPayment) return;
             setPaymentError("");
-            if (paymentStep > 1) goToPaymentStep((paymentStep - 1) as 1 | 2);
+            if (paymentStep > 1) goToPaymentStep((paymentStep - 1) as PaymentStep);
             else if (paymentStep === 1) {
               Keyboard.dismiss();
               setPaymentStep(0);
@@ -687,7 +718,7 @@ export default function CustomerDetailPage({
         <View style={styles.titleRow}>
           <Text style={styles.title}>
             {paymentStep > 0
-              ? "Keyingi to‘lov"
+              ? "To‘lov kiritish"
               : paymentsOnly
                 ? "To‘lovlar"
                 : "Mijoz ma’lumotlari"}
@@ -719,11 +750,11 @@ export default function CustomerDetailPage({
         {customer && !loading && paymentStep > 0 && (
           <>
             <Text style={styles.stepSubtitle}>
-              {paymentStep}/3 · {paymentStepTitles[paymentStep - 1]}
+              {paymentStep}/{paymentStepTitles.length} · {paymentStepTitles[paymentStep - 1]}
             </Text>
             <View style={styles.progress}>
               {paymentStepTitles.map((title, index) => {
-                const step = (index + 1) as 1 | 2 | 3;
+                const step = (index + 1) as PaymentStep;
                 const visited = step <= furthestPaymentStep;
                 return (
                   <Pressable
@@ -834,6 +865,8 @@ export default function CustomerDetailPage({
                         Mijoz #{customer.mijoz_id}
                       </Text>
                       <BalancePanel customer={customer} />
+                      <CustomerSchedule customer={customer} />
+                      <AllocationEditor state={scheduleState} />
                       <Pressable
                         style={[
                           styles.submitPayment,
@@ -951,12 +984,6 @@ export default function CustomerDetailPage({
                         label="Nasiya muddati"
                         value={`${customer.termMonths} oy`}
                       />
-                      {customer.paymentDay != null && <Row label="Har oylik to‘lov kuni" value={`${customer.paymentDay}-kun`} />}
-                      {!!customer.firstPaymentDate && <Row label="Birinchi to‘lov muddati" value={formatContractDate(customer.firstPaymentDate)} />}
-                      {!!customer.contractEndDate && <Row label="Shartnoma oxiri" value={formatContractDate(customer.contractEndDate)} />}
-                      {customer.dueAmount != null && <Row label="Muddati kelgan qarz" value={formatMoney(customer.dueAmount)} />}
-                      {customer.isOverdue && <Row label="Kechikish" value={`${customer.daysOverdue ?? 0} kun`} />}
-                      {customer.isContractOverdue && <Row label="Shartnoma holati" value="Muddati o‘tgan" />}
                       {!!customer.description && (
                         <Row label="Izoh" value={customer.description} />
                       )}
@@ -1002,22 +1029,16 @@ export default function CustomerDetailPage({
                           value={detailNames?.group || unavailable}
                         />
                       )}
-                      {!!customer.sectionId && (
-                        <Row
-                          label="Bo'lim"
-                          value={detailNames?.section || unavailable}
-                        />
-                      )}
                       <Row
                         label="Yaratgan xodim"
-                        value={`${detailNames?.users[customer.createdBy] || "Xodim nomi topilmadi"} · ${roleNames[customer.createdByRole]}`}
+                        value={`${detailNames?.users[customer.createdBy] || "Xodim nomi topilmadi"} · ${roleLabel(customer.createdByRole)}`}
                       />
                       <Row
                         label="Mas’ul xodim"
                         value={
                           customer.assignedTo
                             ? detailNames?.users[customer.assignedTo] ||
-                              customer.assignedTo
+                              "Xodim nomi topilmadi"
                             : "Biriktirilmagan"
                         }
                       />
@@ -1032,6 +1053,8 @@ export default function CustomerDetailPage({
                         Mijoz #{customer.mijoz_id}
                       </Text>
                       <BalancePanel customer={customer} />
+                      <CustomerSchedule customer={customer} />
+                      <AllocationEditor state={scheduleState} />
                     </View>
                     <View style={styles.paymentSection}>
                       <Text style={styles.sectionTitle}>
@@ -1158,7 +1181,7 @@ export default function CustomerDetailPage({
                           )}
                           {!!payment.forMonth && (
                             <Row
-                              label="Qaysi oy uchun"
+                              label={payment.allocationMode === "selected_month" ? "Tanlangan boshlang‘ich oy" : "Avval belgilangan oy"}
                               value={formatPaymentMonth(payment.forMonth)}
                             />
                           )}
@@ -1177,6 +1200,7 @@ export default function CustomerDetailPage({
                             label="Bekor qilish so‘rovi"
                             value={{ pending: "Ko‘rib chiqilmoqda", approved: "Tasdiqlangan", rejected: "Rad etilgan" }[voidRequests[payment.paymentId || payment.id]]}
                           />}
+                          <PaymentContext payment={payment} />
                           {payment.status === "voided" ? (
                             <>
                               {!!payment.voidedAt && (
@@ -1231,7 +1255,7 @@ export default function CustomerDetailPage({
                     </View>
                   </>
                 )}
-                {isSuperAdmin && (
+                {(isOrgAdmin || role === "super_admin") && (
                   <Pressable
                     style={styles.auditLink}
                     onPress={() =>
@@ -1287,10 +1311,12 @@ export default function CustomerDetailPage({
                 <View style={styles.card}>
                   <Text style={styles.sectionTitle}>
                     {paymentStep === 1
-                      ? "Summa"
+                      ? "To‘lov summasi"
                       : paymentStep === 2
-                        ? "Qanday to‘langan?"
-                        : "To‘lovni tekshirish"}
+                        ? "Oylarga taqsimlash"
+                        : paymentStep === 3
+                          ? "Qanday to‘langan?"
+                          : "To‘lovni tekshirish"}
                   </Text>
                   {paymentStep === 1 && (
                     <>
@@ -1298,10 +1324,10 @@ export default function CustomerDetailPage({
                         Istalgan vaqtda, qolgan qarzgacha bo‘lgan summani
                         to‘lashingiz mumkin.
                       </Text>
-                      <Text style={styles.muted}>To‘lov eng eski yopilmagan oydan avtomatik qoplanadi.</Text>
+                      <Text style={styles.muted}>Keyingi bosqichda pul qaysi oylarga yozilishini tanlaysiz.</Text>
                       <View style={styles.amountHeading}>
                         <Text style={[styles.fieldLabel, styles.amountLabel]}>
-                          Summa (so‘m)
+                          To‘lov summasi (so‘m)
                         </Text>
                         {monthlyPayment !== null && (
                           <Text style={styles.monthlyHint}>
@@ -1312,7 +1338,9 @@ export default function CustomerDetailPage({
                       <MoneyInput
                         value={amount}
                         onChangeText={(value) => {
+                          setAllocation(current => ({ ...current, direction: null }));
                           setAmount(value);
+                          setFurthestPaymentStep(1);
                           setPaymentError("");
                         }}
                         placeholder="To'lov summasi"
@@ -1351,6 +1379,29 @@ export default function CustomerDetailPage({
                   )}
                   {paymentStep === 2 && (
                     <>
+                      <View style={styles.reviewAmount}>
+                        <Text style={styles.reviewAmountLabel}>TAQSIMLANADIGAN SUMMA</Text>
+                        <Text style={styles.reviewAmountValue}>{formatMoney(parseMoney(amount) ?? 0)}</Text>
+                      </View>
+                      <Text style={styles.paymentMethodIntro}>
+                        Pul qaysi oylarga yozilishini tanlang. Boshqa oylarning qarzi o‘z holicha qoladi.
+                      </Text>
+                      <AllocationEditor
+                        state={scheduleState}
+                        previewState={allocationPreview}
+                        draft={allocation}
+                        onChange={(value) => {
+                          setAllocation(value);
+                          setFurthestPaymentStep(2);
+                          setPaymentError("");
+                        }}
+                        amount={parseMoney(amount) ?? 0}
+                        disabled={savingPayment || retryPayment}
+                      />
+                    </>
+                  )}
+                  {paymentStep === 3 && (
+                    <>
                       <Text style={styles.paymentMethodIntro}>
                         To‘lov qanday qabul qilinganini tanlang.
                       </Text>
@@ -1361,21 +1412,25 @@ export default function CustomerDetailPage({
                           method={method}
                           onMethodChange={(value) => {
                             setMethod(value);
+                            setFurthestPaymentStep(3);
                             setPaymentError("");
                           }}
                           cardNumber={cardNumber}
                           onCardNumberChange={(value) => {
                             setCardNumber(value);
+                            setFurthestPaymentStep(3);
                             setPaymentError("");
                           }}
                           provider={provider}
                           onProviderChange={(value) => {
                             setProvider(value);
+                            setFurthestPaymentStep(3);
                             setPaymentError("");
                           }}
                           providerName={providerName}
                           onProviderNameChange={(value) => {
                             setProviderName(value);
+                            setFurthestPaymentStep(3);
                             setPaymentError("");
                           }}
                           disabled={savingPayment}
@@ -1394,7 +1449,7 @@ export default function CustomerDetailPage({
                       )}
                     </>
                   )}
-                  {paymentStep === 3 && (
+                  {paymentStep === 4 && (
                     <View style={styles.review}>
                       <Text style={styles.reviewIntro}>
                         Ma’lumotlarni tekshiring, so‘ng to‘lovni saqlang.
@@ -1422,6 +1477,9 @@ export default function CustomerDetailPage({
                           To‘lov tafsilotlari
                         </Text>
                         <Row label="Mijoz" value={customer.name} />
+                        <Row label="Mijoz ID" value={`#${customer.mijoz_id}`} />
+                        <Row label="Telefon raqami" value={formatPhoneNumber(customer.phoneNumber)} />
+                        <AllocationSummary state={allocationPreview} />
                       </View>
                       <View style={styles.reviewMethod}>
                         {method === "cash" ? (
@@ -1475,7 +1533,7 @@ export default function CustomerDetailPage({
           </>
         )}
       </ScrollView>
-      {paymentsOnly && customer && customer.remainingBalance > 0 && (
+      {paymentsOnly && customer && customer.remainingBalance > 0 && (role === "org_admin" || role === "sotuvchi" || role === "yiguvchi") && (
         <View
           style={[
             styles.paymentFooter,
@@ -1486,11 +1544,11 @@ export default function CustomerDetailPage({
             style={[
               styles.submitPayment,
               styles.footerButton,
-              (savingPayment || (paymentStep === 0 && loading)) &&
+              paymentActionDisabled &&
                 styles.disabled,
             ]}
             onPress={nextPaymentStep}
-            disabled={savingPayment || (paymentStep === 0 && loading)}
+            disabled={paymentActionDisabled}
             accessibilityRole="button"
           >
             <Text style={styles.submitText}>
@@ -1498,11 +1556,19 @@ export default function CustomerDetailPage({
                 ? "Saqlanmoqda..."
                 : retryPayment
                   ? "Qayta yuborish"
+                  : paymentStep >= 2 && allocationPreview.loading
+                    ? "Taqsimot tekshirilmoqda..."
+                    : paymentStep >= 2 && allocationPreview.preview?.requiresDirection
+                      ? "Yo‘nalishni tanlang"
                   : paymentStep === 0
                     ? "To‘lov qilish"
-                    : paymentStep === 3
+                    : paymentStep === 4
                       ? "To‘lovni saqlash"
-                      : "Davom etish"}
+                      : paymentStep === 1
+                        ? "Davom etish · Oylarga taqsimlash"
+                        : paymentStep === 2
+                          ? "Davom etish · To‘lov usuli"
+                          : "Davom etish · Tekshirish"}
             </Text>
           </Pressable>
         </View>
@@ -1527,6 +1593,8 @@ export default function CustomerDetailPage({
             </Text>
             <View style={styles.paymentConfirmDetails}>
               <Row label="Mijoz" value={customer.name} />
+              <Row label="Mijoz ID" value={`#${customer.mijoz_id}`} />
+              <Row label="Telefon raqami" value={formatPhoneNumber(customer.phoneNumber)} />
               <Row label="To‘lov summasi" value={formatMoney(parseMoney(amount) || 0)} />
             </View>
             <Text style={styles.paymentConfirmWarning}>
@@ -1655,6 +1723,7 @@ export default function CustomerDetailPage({
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+      {paymentSuccess && <SuccessToast key={paymentSuccess.id} toast={paymentSuccess} onDismiss={dismissPaymentSuccess} />}
     </View>
   );
 }

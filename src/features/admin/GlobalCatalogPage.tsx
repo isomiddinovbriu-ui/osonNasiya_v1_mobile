@@ -5,7 +5,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import LoadingMark from "./LoadingMark";
 import { deleteStoredToken, getStoredToken } from "./session";
 
-type Item = { id: string; organizationId?: string; name: string; title?: string; universalId?: string; description?: string; parentId?: string | null };
+type Item = { id: string; organizationId?: string; name: string; title?: string; universalId?: string; description?: string };
 type Tab = "products" | "categories" | "regions";
 
 export default function GlobalCatalogPage() {
@@ -63,7 +63,7 @@ export default function GlobalCatalogPage() {
         <Text style={styles.eyebrow}>UMUMIY KO‘RINISH</Text>
         <Text style={styles.title}>Katalog va hududlar</Text>
         <Text style={styles.subtitle}>Barcha tashkilotlar ma’lumotlari. Ushbu sahifa faqat ko‘rish uchun.</Text>
-        <View style={styles.tabs}>{([ ["products", "Mahsulotlar"], ["categories", "Kategoriyalar"], ["regions", "Hududlar"] ] as const).map(([value, label]) =>
+        <View style={styles.tabs}>{([ ["products", "Mahsulotlar"], ["categories", "Guruhlar"], ["regions", "Hududlar"] ] as const).map(([value, label]) =>
           <Pressable key={value} style={[styles.tab, tab === value && styles.selectedTab]} onPress={() => { setTab(value); setQuery(""); }} accessibilityRole="button" accessibilityState={{ selected: tab === value }}><Text style={[styles.tabText, tab === value && styles.selectedText]}>{label}</Text></Pressable>)}</View>
         {tab === "regions" && <Pressable onPress={() => router.push("/regions/history" as Href)} style={styles.reload} accessibilityRole="button"><Text style={styles.link}>Hududlar amallari tarixi ›</Text></Pressable>}
         <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Nom yoki tashkilot bo‘yicha qidirish" autoCorrect={false} />

@@ -23,8 +23,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarImage from "./AvatarImage";
+import NotificationMenu, { type NotificationCategory } from "./NotificationMenu";
 import CatalogMenu from "./CatalogMenu";
 import DashboardStats from "./DashboardStats";
+import CollectorOpenPlans from "./CollectorOpenPlans";
 import EmployeeModePicker from "./EmployeeModePicker";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
@@ -41,11 +43,11 @@ import {
 import { createLoginCredentials } from "./authCredentials";
 import { toSessionUser, type SessionUser } from "./authMode";
 import { selectEmployeeMode } from "./authModeSession";
+import { getCustomerNotifications } from "./customerNotifications";
 import { getMonthlyPaymentNotifications } from "./monthlyPaymentNotifications";
 import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import { getProductNotifications } from "./productNotifications";
 import { getRegionNotifications } from "./regionNotifications";
-import { getCustomerNotifications } from "./customerNotifications";
 import {
   getRememberedLogin,
   rememberLogin,
@@ -175,10 +177,26 @@ export default function App() {
   const [productUnreadCount, setProductUnreadCount] = useState<number | null>(
     null,
   );
-  const [regionUnreadCount, setRegionUnreadCount] = useState<number | null>(null);
-  const [customerUnreadCount, setCustomerUnreadCount] = useState<number | null>(null);
-  const [assignmentUnreadCount, setAssignmentUnreadCount] = useState<number | null>(null);
-  const [paymentUnreadCount, setPaymentUnreadCount] = useState<number | null>(null);
+  const [regionUnreadCount, setRegionUnreadCount] = useState<number | null>(
+    null,
+  );
+  const [customerUnreadCount, setCustomerUnreadCount] = useState<number | null>(
+    null,
+  );
+  const [assignmentUnreadCount, setAssignmentUnreadCount] = useState<
+    number | null
+  >(null);
+  const [paymentUnreadCount, setPaymentUnreadCount] = useState<number | null>(
+    null,
+  );
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [inactivePlansNotice, setInactivePlansNotice] = useState(0);
+  useEffect(() => {
+    if (!inactivePlansNotice) return;
+    const timer = setTimeout(() => setInactivePlansNotice(0), 3500);
+    return () => clearTimeout(timer);
+  }, [inactivePlansNotice]);
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
   const homeScrollRef = useRef<ScrollView | null>(null);
@@ -331,28 +349,53 @@ export default function App() {
         try {
           const token = await getStoredToken();
           if (!token) return;
-          const [products, monthly, regions, customers, assignments, payments] = await Promise.allSettled([
-            getProductNotifications(token, { page: 1, limit: 1 }),
-            canSeeMonthly
-              ? getMonthlyPaymentNotifications(token, {
-                  status: "all",
-                  page: 1,
-                  limit: 1,
-                })
-              : Promise.resolve(null),
-            getRegionNotifications(token, { page: 1, limit: 1 }),
-            getCustomerNotifications(token, { page: 1, limit: 1 }),
-            apiRequest<{ unreadCount: number }>("/notifications/assignments?limit=1", { headers: { Authorization: `Bearer ${token}` } }),
-            user?.role === "org_admin" ? apiRequest<{ unreadCount: number }>("/notifications/payments?limit=1", { headers: { Authorization: `Bearer ${token}` } }) : Promise.resolve(null),
-          ]);
+          const [products, monthly, regions, customers, assignments, payments] =
+            await Promise.allSettled([
+              getProductNotifications(token, { page: 1, limit: 1 }),
+              canSeeMonthly
+                ? getMonthlyPaymentNotifications(token, {
+                    status: "all",
+                    page: 1,
+                    limit: 1,
+                  })
+                : Promise.resolve(null),
+              canSeeMonthly
+                ? getRegionNotifications(token, { page: 1, limit: 1 })
+                : Promise.resolve(null),
+              getCustomerNotifications(token, { page: 1, limit: 1 }),
+              canSeeMonthly ? apiRequest<{ unreadCount: number }>(
+                "/notifications/assignments?limit=1",
+                { headers: { Authorization: `Bearer ${token}` } },
+              ) : Promise.resolve(null),
+              user?.role === "org_admin"
+                ? apiRequest<{ unreadCount: number }>(
+                    "/notifications/payments?limit=1",
+                    { headers: { Authorization: `Bearer ${token}` } },
+                  )
+                : Promise.resolve(null),
+            ]);
           if (!active) return;
           setProductUnreadCount(
             products.status === "fulfilled" ? products.value.unreadCount : null,
           );
-          setRegionUnreadCount(regions.status === "fulfilled" ? regions.value.unreadCount : null);
-          setCustomerUnreadCount(customers.status === "fulfilled" ? customers.value.unreadCount : null);
-          setAssignmentUnreadCount(assignments.status === "fulfilled" ? assignments.value.unreadCount : null);
-          setPaymentUnreadCount(payments.status === "fulfilled" ? payments.value?.unreadCount ?? null : null);
+          setRegionUnreadCount(
+            regions.status === "fulfilled" ? (regions.value?.unreadCount ?? null) : null,
+          );
+          setCustomerUnreadCount(
+            customers.status === "fulfilled"
+              ? customers.value.unreadCount
+              : null,
+          );
+          setAssignmentUnreadCount(
+            assignments.status === "fulfilled"
+              ? (assignments.value?.unreadCount ?? null)
+              : null,
+          );
+          setPaymentUnreadCount(
+            payments.status === "fulfilled"
+              ? (payments.value?.unreadCount ?? null)
+              : null,
+          );
           setMonthlyNotificationCount(
             monthly.status === "fulfilled" && monthly.value
               ? monthly.value.counts.due + monthly.value.counts.partial
@@ -364,7 +407,8 @@ export default function App() {
             setProductUnreadCount(null);
             setRegionUnreadCount(null);
             setCustomerUnreadCount(null);
-            setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
+            setAssignmentUnreadCount(null);
+            setPaymentUnreadCount(null);
           }
         }
       }
@@ -470,7 +514,8 @@ export default function App() {
       setProductUnreadCount(null);
       setRegionUnreadCount(null);
       setCustomerUnreadCount(null);
-      setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
+      setAssignmentUnreadCount(null);
+      setPaymentUnreadCount(null);
       setFailedAvatar(null);
       setDashboardRefreshKey((current) => current + 1);
       setModePickerOpen(false);
@@ -529,7 +574,8 @@ export default function App() {
       setProductUnreadCount(null);
       setRegionUnreadCount(null);
       setCustomerUnreadCount(null);
-      setAssignmentUnreadCount(null); setPaymentUnreadCount(null);
+      setAssignmentUnreadCount(null);
+      setPaymentUnreadCount(null);
       setPassword("");
       setUseSystemKeyboard(user?.accountRole === "super_admin");
       setLogin(
@@ -662,7 +708,9 @@ export default function App() {
             },
           ]
         : []),
-      ...(user.role === "org_admin" || user.role === "yiguvchi" || user.role === "super_admin"
+      ...(user.role === "org_admin" ||
+      user.role === "yiguvchi" ||
+      user.role === "super_admin"
         ? [
             {
               title: "Ish ro‘yxati",
@@ -679,6 +727,7 @@ export default function App() {
         ? [
             {
               title: "Kunlik rejalar",
+              shortTitle: "Shaxsiy rejalar",
               href: "/daily-plans" as Href,
               icon: {
                 ios: "calendar",
@@ -755,9 +804,35 @@ export default function App() {
             },
           ]
         : []),
-      { title: "Boshliq rejalari", shortTitle: "Rejalar", href: "/assignments" as Href, icon: { ios: "calendar", android: "event_note", web: "event_note" } as const },
-      ...(user.role === "org_admin" || user.role === "super_admin" ? [{ title: "Hudud tushumlari", href: "/notifications/region-payments" as Href, icon: { ios: "banknote", android: "payments", web: "payments" } as const }] : []),
-      { title: "Hududlar boshqaruvi", shortTitle: "Hududlar", href: "/regions" as Href, icon: { ios: "map", android: "map", web: "map" } as const },
+      {
+        title: "Boshliq rejalari",
+        shortTitle: user.role === "sotuvchi" ? "Rejalar" : "Boshliq rejalari",
+        href: "/assignments" as Href,
+        icon: {
+          ios: "calendar",
+          android: "event_note",
+          web: "event_note",
+        } as const,
+      },
+      ...(user.role === "org_admin" || user.role === "super_admin"
+        ? [
+            {
+              title: "Hudud tushumlari",
+              href: "/notifications/region-payments" as Href,
+              icon: {
+                ios: "banknote",
+                android: "payments",
+                web: "payments",
+              } as const,
+            },
+          ]
+        : []),
+      {
+        title: "Hududlar boshqaruvi",
+        shortTitle: "Hududlar",
+        href: "/regions" as Href,
+        icon: { ios: "map", android: "map", web: "map" } as const,
+      },
       ...(user.role === "super_admin"
         ? [
             {
@@ -808,12 +883,21 @@ export default function App() {
           ]
         : []),
     ];
+    const notificationCategories: NotificationCategory[] = [
+      ...(user.role !== "product_creator" ? [{ title: "Oylik to‘lovlar", hint: "Muddati kelgan to‘lov eslatmalari", count: monthlyNotificationCount, href: "/monthly-payments", color: "#C45644", background: "#FFF0EC", icon: { ios: "calendar", android: "event", web: "event" } as const }] : []),
+      ...(user.role === "org_admin" ? [{ title: "Yangi to‘lovlar", hint: "Qabul qilingan pullar", count: paymentUnreadCount, href: "/notifications/payments", color: "#188064", background: "#E3F5EE", icon: { ios: "banknote", android: "payments", web: "payments" } as const }] : []),
+      ...(user.role !== "product_creator" ? [{ title: "Reja yangiliklari", hint: "Biriktirilgan ishlar va natijalar", count: assignmentUnreadCount, href: "/notifications/assignments", color: "#2369B5", background: "#EAF4FF", icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }] : []),
+      { title: "Mijoz yangiliklari", hint: "Mijozlar haqidagi xabarlar", count: customerUnreadCount, href: "/notifications/customers", color: "#B9681B", background: "#FFF0DE", icon: { ios: "person.fill", android: "person", web: "person" } as const },
+      { title: "Mahsulot yangiliklari", hint: "Yangi mahsulotlar", count: productUnreadCount, href: "/notifications/products", color: "#7654B5", background: "#F0EAFC", icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
+      ...(user.role !== "product_creator" ? [{ title: "Hudud yangiliklari", hint: "Hududlardagi o‘zgarishlar", count: regionUnreadCount, href: "/notifications/regions", color: "#54806D", background: "#ECF5F0", icon: { ios: "map", android: "map", web: "map" } as const }] : []),
+    ];
+    const notificationTotal = notificationCategories.reduce((sum, item) => sum + (item.count ?? 0), 0);
     const appearance = roleAppearance[user.role];
     return (
       <FullScreenLoading active={refreshing} message="Yangilanmoqda…">
         <View style={styles.root}>
           <StatusBar style="dark" />
-          <BlurTargetView ref={blurTargetRef} style={styles.contentLayer}>
+          <BlurTargetView ref={blurTargetRef} style={styles.contentLayer} importantForAccessibility={notificationsOpen ? "no-hide-descendants" : "auto"}>
             <View
               style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}
             >
@@ -829,64 +913,9 @@ export default function App() {
                 </View>
                 <View style={styles.headerActions}>
                   {user.role !== "super_admin" && (
-                    <Pressable
-                      style={styles.callIconButton}
-                      onPress={() =>
-                        router.push(
-                          user.role === "product_creator"
-                            ? ("/notifications/products" as Href)
-                            : "/monthly-payments",
-                        )
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Bildirishnomalar${monthlyNotificationCount !== null ? `, oylik to‘lovlar ${monthlyNotificationCount} ta` : ""}${productUnreadCount !== null ? `, mahsulot yangiliklari ${productUnreadCount} ta o‘qilmagan` : ""}${regionUnreadCount !== null ? `, hudud yangiliklari ${regionUnreadCount} ta o‘qilmagan` : ""}${customerUnreadCount !== null ? `, mijoz yangiliklari ${customerUnreadCount} ta o‘qilmagan` : ""}`}
-                    >
-                      <SymbolView
-                        name={{
-                          ios: "bell.fill",
-                          android: "notifications",
-                          web: "notifications",
-                        }}
-                        tintColor="#1677D2"
-                        size={22}
-                      />
-                      {monthlyNotificationCount !== null &&
-                        monthlyNotificationCount > 0 && (
-                          <View style={styles.callBadge}>
-                            <Text style={styles.callBadgeText}>
-                              {monthlyNotificationCount > 99
-                                ? "99+"
-                                : monthlyNotificationCount}
-                            </Text>
-                          </View>
-                        )}
-                      {productUnreadCount !== null &&
-                        productUnreadCount > 0 && (
-                          <View
-                            style={[
-                              styles.callBadge,
-                              styles.productNotificationBadge,
-                            ]}
-                          >
-                            <Text style={styles.callBadgeText}>
-                              {productUnreadCount > 99
-                                ? "99+"
-                                : productUnreadCount}
-                            </Text>
-                          </View>
-                        )}
-                      {regionUnreadCount !== null && regionUnreadCount > 0 && (
-                        <View style={[styles.callBadge, styles.regionNotificationBadge]}>
-                          <Text style={styles.callBadgeText}>{regionUnreadCount > 99 ? "99+" : regionUnreadCount}</Text>
-                        </View>
-                      )}
-                      {user.role === "org_admin" && !!paymentUnreadCount && <View style={[styles.callBadge, { bottom: -15, top: undefined, right: 10, backgroundColor: "#16804A" }]}><Text style={styles.callBadgeText}>{paymentUnreadCount > 99 ? "99+" : paymentUnreadCount}</Text></View>}
-                      {!!assignmentUnreadCount && <View style={[styles.callBadge, { top: 18, right: -20, backgroundColor: "#2369B5" }]}><Text style={styles.callBadgeText}>{assignmentUnreadCount > 99 ? "99+" : assignmentUnreadCount}</Text></View>}
-                      {customerUnreadCount !== null && customerUnreadCount > 0 && (
-                        <View style={[styles.callBadge, styles.customerNotificationBadge]}>
-                          <Text style={styles.callBadgeText}>{customerUnreadCount > 99 ? "99+" : customerUnreadCount}</Text>
-                        </View>
-                      )}
+                    <Pressable style={styles.callIconButton} onPress={() => setNotificationsOpen(true)} accessibilityRole="button" accessibilityLabel={`Bildirishnomalar, jami ${notificationTotal} ta`} accessibilityState={{ expanded: notificationsOpen }}>
+                      <SymbolView name={{ ios: "bell.fill", android: "notifications", web: "notifications" }} tintColor="#1677D2" size={22} />
+                      {notificationTotal > 0 && <View style={styles.callBadge}><Text style={styles.callBadgeText}>{notificationTotal > 99 ? "99+" : notificationTotal}</Text></View>}
                     </Pressable>
                   )}
                   {user.role !== "product_creator" &&
@@ -1020,19 +1049,40 @@ export default function App() {
               {user.role === "sotuvchi" && (
                 <Pressable
                   onPress={() => router.push("/customers/new")}
-                  style={({ pressed }) => [styles.newCustomerShortcut, pressed && styles.newCustomerShortcutPressed]}
+                  style={({ pressed }) => [
+                    styles.newCustomerShortcut,
+                    pressed && styles.newCustomerShortcutPressed,
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel="Yangi mijoz qo‘shish va nasiya savdosini yaratish"
                 >
                   <View style={styles.newCustomerIcon}>
-                    <SymbolView name={{ ios: "person.badge.plus", android: "person_add", web: "person_add" }} tintColor="#FFFFFF" size={29} />
+                    <SymbolView
+                      name={{
+                        ios: "person.badge.plus",
+                        android: "person_add",
+                        web: "person_add",
+                      }}
+                      tintColor="#FFFFFF"
+                      size={29}
+                    />
                   </View>
                   <View style={styles.newCustomerCopy}>
                     <Text style={styles.newCustomerTitle}>Yangi mijoz</Text>
-                    <Text style={styles.newCustomerHint}>Mijoz va nasiya savdosini yaratish</Text>
+                    <Text style={styles.newCustomerHint}>
+                      Mijoz va nasiya savdosini yaratish
+                    </Text>
                   </View>
                   <View style={styles.newCustomerArrow}>
-                    <SymbolView name={{ ios: "arrow.right", android: "arrow_forward", web: "arrow_forward" }} tintColor="#1677D2" size={20} />
+                    <SymbolView
+                      name={{
+                        ios: "arrow.right",
+                        android: "arrow_forward",
+                        web: "arrow_forward",
+                      }}
+                      tintColor="#1677D2"
+                      size={20}
+                    />
                   </View>
                 </Pressable>
               )}
@@ -1106,6 +1156,7 @@ export default function App() {
                 </Pressable>
               )}
               {user.role === "product_creator" && <CatalogMenu />}
+              {user.role === "yiguvchi" && <CollectorOpenPlans key={user.id} userId={user.id} refreshKey={dashboardRefreshKey} />}
               {user.role !== "product_creator" && (
                 <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
               )}
@@ -1163,13 +1214,22 @@ export default function App() {
                     </Text>
                   </Pressable>
                 )}
-                {homeActions.map((action) => (
+                {homeActions.map((action) => {
+                  const creatorPlanDisabled = user.role === "product_creator" && String(action.href) === "/assignments";
+                  return (
                   <Pressable
                     key={action.title}
-                    style={styles.homeDockItem}
-                    onPress={() => router.push(action.href)}
+                    style={[styles.homeDockItem, (creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments")) && styles.inactiveDockItem]}
+                    onPress={() => {
+                      if (creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments")) {
+                        setInactivePlansNotice(Date.now());
+                        return;
+                      }
+                      router.push(action.href);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={action.title}
+                    accessibilityHint={creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments") ? "Bu bo‘lim hali faol emas" : undefined}
                   >
                     <View style={styles.homeDockIcon}>
                       <SymbolView
@@ -1182,10 +1242,13 @@ export default function App() {
                       {action.shortTitle ?? action.title}
                     </Text>
                   </Pressable>
-                ))}
+                  );
+                })}
               </ScrollView>
             </View>
           </BlurTargetView>
+          {!!inactivePlansNotice && <View style={[styles.inactivePlansToast, { bottom: insets.bottom + 110 }]} accessibilityRole="alert"><View style={{ flex: 1, gap: 4 }}><Text style={styles.inactivePlansTitle}>Rejalar hali faol emas</Text><Text style={styles.inactivePlansText}>{user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo‘lim keyinroq ochiladi.</Text></View><Pressable onPress={() => setInactivePlansNotice(0)} accessibilityRole="button" accessibilityLabel="Xabarni yopish" style={{ padding: 10 }}><Text style={styles.inactivePlansText}>×</Text></Pressable></View>}
+          {notificationsOpen && <NotificationMenu categories={notificationCategories} blurTarget={blurTargetRef} onClose={closeNotifications} />}
           {confirmSignOut && (
             <View style={styles.signOutOverlay} accessibilityViewIsModal>
               <BlurView
@@ -1435,47 +1498,82 @@ export default function App() {
               ]}
             >
               <View style={styles.pinHeader}>
-              <View style={styles.pinTitleRow}>
-                <Text style={styles.pinTitle}>Parolni kiriting</Text>
-                <Pressable
-                  style={styles.pinLogoBadge}
-                  disabled={loading || loginType === "super_admin"}
-                  onLongPress={() => switchLoginType("super_admin")}
-                  delayLongPress={3000}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="OsonNasiya logosi"
-                >
-                  <Image
-                    source={require("../../../assets/images/brand-mark.png")}
-                    style={styles.pinLogo}
-                    contentFit="contain"
+                <View style={styles.pinTitleRow}>
+                  <Text style={styles.pinTitle}>Parolni kiriting</Text>
+                  <Pressable
+                    style={styles.pinLogoBadge}
+                    disabled={loading || loginType === "super_admin"}
+                    onLongPress={() => switchLoginType("super_admin")}
+                    delayLongPress={3000}
+                    hitSlop={10}
+                    accessibilityRole="button"
                     accessibilityLabel="OsonNasiya logosi"
-                  />
-                </Pressable>
-              </View>
+                  >
+                    <Image
+                      source={require("../../../assets/images/brand-mark.png")}
+                      style={styles.pinLogo}
+                      contentFit="contain"
+                      accessibilityLabel="OsonNasiya logosi"
+                    />
+                  </Pressable>
+                </View>
                 <View style={styles.keyboardModes}>
-                  {([
-                    { value: false, label: "Raqamli panel", icon: { ios: "circle.grid.3x3", android: "dialpad", web: "dialpad" } },
-                    { value: true, label: "Klaviatura", icon: { ios: "keyboard", android: "keyboard", web: "keyboard" } },
-                  ] as const).map((option) => {
+                  {(
+                    [
+                      {
+                        value: false,
+                        label: "Raqamli panel",
+                        icon: {
+                          ios: "circle.grid.3x3",
+                          android: "dialpad",
+                          web: "dialpad",
+                        },
+                      },
+                      {
+                        value: true,
+                        label: "Klaviatura",
+                        icon: {
+                          ios: "keyboard",
+                          android: "keyboard",
+                          web: "keyboard",
+                        },
+                      },
+                    ] as const
+                  ).map((option) => {
                     const selected = useSystemKeyboard === option.value;
-                    return <Pressable
-                      key={option.label}
-                      onPress={() => {
-                        if (selected) return;
-                        Keyboard.dismiss();
-                        setUseSystemKeyboard(option.value);
-                      }}
-                      disabled={loading}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected, disabled: loading }}
-                      accessibilityLabel={option.label}
-                      style={({ pressed }) => [styles.keyboardModeButton, selected && styles.keyboardModeSelected, pressed && styles.keyboardModePressed]}
-                    >
-                      <SymbolView name={option.icon} tintColor={selected ? "#1677D2" : "#7C899B"} size={17} />
-                      <Text style={[styles.keyboardModeText, selected && styles.keyboardModeTextSelected]}>{option.label}</Text>
-                    </Pressable>;
+                    return (
+                      <Pressable
+                        key={option.label}
+                        onPress={() => {
+                          if (selected) return;
+                          Keyboard.dismiss();
+                          setUseSystemKeyboard(option.value);
+                        }}
+                        disabled={loading}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected, disabled: loading }}
+                        accessibilityLabel={option.label}
+                        style={({ pressed }) => [
+                          styles.keyboardModeButton,
+                          selected && styles.keyboardModeSelected,
+                          pressed && styles.keyboardModePressed,
+                        ]}
+                      >
+                        <SymbolView
+                          name={option.icon}
+                          tintColor={selected ? "#1677D2" : "#7C899B"}
+                          size={17}
+                        />
+                        <Text
+                          style={[
+                            styles.keyboardModeText,
+                            selected && styles.keyboardModeTextSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
                   })}
                 </View>
               </View>
@@ -1663,6 +1761,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  inactiveDockItem: { opacity: 0.4 },
+  inactivePlansToast: { position: "absolute", left: 20, right: 20, maxWidth: 520, alignSelf: "center", borderRadius: 15, padding: 16, backgroundColor: "#FFF5E7", borderWidth: 1, borderColor: "#F4D8AA", flexDirection: "row", alignItems: "center", gap: 10, zIndex: 20, elevation: 10 },
+  inactivePlansTitle: { color: "#8C5B21", fontSize: 14, fontWeight: "700" },
+  inactivePlansText: { color: "#A17C4F", fontSize: 12, lineHeight: 18 },
   root: { flex: 1, backgroundColor: "#F7F8FC" },
   contentLayer: { flex: 1 },
   center: {
@@ -1857,7 +1959,15 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   label: { color: "#172536", fontSize: 14, fontWeight: "700", marginBottom: 8 },
-  keyboardModes: { width: 272, maxWidth: "100%", flexDirection: "row", padding: 3, gap: 3, borderRadius: 13, backgroundColor: "#E9EDF3" },
+  keyboardModes: {
+    width: 272,
+    maxWidth: "100%",
+    flexDirection: "row",
+    padding: 3,
+    gap: 3,
+    borderRadius: 13,
+    backgroundColor: "#E9EDF3",
+  },
   keyboardModeButton: {
     flex: 1,
     flexDirection: "row",
@@ -1874,7 +1984,12 @@ const styles = StyleSheet.create({
   },
   keyboardModeSelected: { backgroundColor: "#FFFFFF", borderColor: "#D8E2ED" },
   keyboardModePressed: { opacity: 0.65 },
-  keyboardModeText: { color: "#7C899B", fontSize: 12, fontWeight: "600", flexShrink: 1 },
+  keyboardModeText: {
+    color: "#7C899B",
+    fontSize: 12,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
   keyboardModeTextSelected: { color: "#1677D2", fontWeight: "700" },
   loginInputCard: {
     minHeight: 58,
@@ -2053,8 +2168,18 @@ const styles = StyleSheet.create({
     bottom: -7,
     backgroundColor: "#7654B5",
   },
-  regionNotificationBadge: { top: undefined, right: undefined, bottom: -7, left: -7, backgroundColor: "#188064" },
-  customerNotificationBadge: { right: undefined, left: -7, backgroundColor: "#B9681B" },
+  regionNotificationBadge: {
+    top: undefined,
+    right: undefined,
+    bottom: -7,
+    left: -7,
+    backgroundColor: "#188064",
+  },
+  customerNotificationBadge: {
+    right: undefined,
+    left: -7,
+    backgroundColor: "#B9681B",
+  },
   signOutIconButton: {
     width: 46,
     height: 46,
@@ -2142,13 +2267,43 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 18,
   },
-  newCustomerShortcut: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 108, padding: 18, borderRadius: 20, backgroundColor: "#1677D2", marginBottom: 16, borderWidth: 1, borderColor: "#126BC1" },
+  newCustomerShortcut: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    minHeight: 108,
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: "#1677D2",
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#126BC1",
+  },
   newCustomerShortcutPressed: { backgroundColor: "#1265B5" },
-  newCustomerIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  newCustomerIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   newCustomerCopy: { flex: 1, minWidth: 0, gap: 6 },
-  newCustomerTitle: { color: "#FFFFFF", fontSize: 22, lineHeight: 28, fontWeight: "800" },
+  newCustomerTitle: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: "800",
+  },
   newCustomerHint: { color: "#E1EFFF", fontSize: 12, lineHeight: 18 },
-  newCustomerArrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  newCustomerArrow: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   modeSwitchText: {
     flex: 1,
     color: "#1677D2",

@@ -8,7 +8,7 @@ import { ApiError, getAuthSession } from "./api";
 import { formatDate } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
-import { formatMoneyWithUnits } from "./money";
+import { formatMoneyDigits, formatMoneyWithUnits } from "./money";
 import { formatProductWarranty, getProductDetails, productImageSource, type ProductDetails } from "./productDetails";
 import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
@@ -90,8 +90,8 @@ export default function ProductDetailsPage() {
           </View>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Mahsulot haqida</Text>
-            <Detail label="Asl narx" value={product.originalPrice === null ? "Kiritilmagan" : formatMoneyWithUnits(product.originalPrice) ?? "Kiritilmagan"} />
-            <Detail label="Eng past sotilish narxi" value={product.minSellingPrice === null ? "Kiritilmagan" : formatMoneyWithUnits(product.minSellingPrice) ?? "Kiritilmagan"} />
+            <Detail label="Asl narx" value={product.originalPrice === null ? "Kiritilmagan" : `${formatMoneyDigits(product.originalPrice)} so‘m`} reading={product.originalPrice === null ? null : formatMoneyWithUnits(product.originalPrice)} />
+            <Detail label="Eng past sotilish narxi" value={product.minSellingPrice === null ? "Kiritilmagan" : `${formatMoneyDigits(product.minSellingPrice)} so‘m`} reading={product.minSellingPrice === null ? null : formatMoneyWithUnits(product.minSellingPrice)} />
             <Detail label="Kafolat muddati" value={formatProductWarranty(product.warrantyPeriod)} />
             <Detail label="Yaratilgan sana" value={product.createdAt ? formatDate(product.createdAt) : "Kiritilmagan"} />
             <Detail label="Yangilangan sana" value={product.updatedAt ? formatDate(product.updatedAt) : "Hali yangilanmagan"} />
@@ -107,8 +107,8 @@ export default function ProductDetailsPage() {
   </FullScreenLoading>;
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
-  return <View style={styles.detail}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{value}</Text></View>;
+function Detail({ label, value, reading }: { label: string; value: string; reading?: string | null }) {
+  return <View style={styles.detail}><Text style={styles.label}>{label}</Text><Text selectable style={[styles.value, !!reading && styles.priceValue]}>{value}</Text>{!!reading && <Text style={styles.priceReading}>{reading}</Text>}</View>;
 }
 
 function ProductPhoto({ source, label }: { source: ReturnType<typeof productImageSource>; label: string }) {
@@ -135,6 +135,8 @@ const styles = StyleSheet.create({
   detail: { paddingTop: 12, borderTopWidth: 1, borderTopColor: "#EDF1F5", gap: 5 },
   label: { color: "#627184", fontSize: 12, fontWeight: "600" },
   value: { color: "#172536", fontSize: 15, fontWeight: "600", lineHeight: 23 },
+  priceValue: { fontSize: 18, fontWeight: "700", lineHeight: 26 },
+  priceReading: { color: "#16865A", fontSize: 14, lineHeight: 21 },
   muted: { color: "#627184", fontSize: 14, lineHeight: 22 },
   error: { color: "#C3333D", fontSize: 14, lineHeight: 22 },
   photo: { width: "100%", aspectRatio: 1.3, borderRadius: 12, backgroundColor: "#F7F8FB" },
