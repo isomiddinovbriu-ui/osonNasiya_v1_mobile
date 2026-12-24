@@ -6,7 +6,7 @@ const allocation = {};
 const calls = [];
 function load(path, exports, requireFn, extra = {}) {
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, require: requireFn, Error, ...extra });
 }
 load('src/features/admin/paymentAllocation.ts', allocation, id => {
@@ -130,5 +130,59 @@ const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
   args[4] = false;
   assert.equal(render().preview, null);
   assert.equal(timers.size, 0);
-  console.log('Payment API contract and preview races: passed.');
+
+  const editorHooks = [];
+  let editorCursor = 0;
+  const editorReact = {
+    useState(initial) {
+      const index = editorCursor++;
+      if (!(index in editorHooks)) editorHooks[index] = initial;
+      return [editorHooks[index], value => { editorHooks[index] = typeof value === 'function' ? value(editorHooks[index]) : value; }];
+    },
+  };
+  const jsx = (type, props) => ({ type, props });
+  const editor = {};
+  load('src/features/admin/AllocationEditor.tsx', editor, id => {
+    if (id === 'react') return editorReact;
+    if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+    if (id === 'react-native') return {
+      FlatList: 'FlatList', Keyboard: { dismiss() {} }, Modal: 'Modal', Pressable: 'Pressable',
+      StyleSheet: { absoluteFill: {}, create: value => value }, Text: 'Text', View: 'View',
+    };
+    if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) };
+    if (id === './customers') return {
+      formatContractDate: value => value,
+      formatMoney: value => `${String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`,
+      formatPaymentMonthLabel: value => value,
+    };
+    if (id === './paymentAllocation') return { getPaymentSchedule: () => Promise.resolve({}) };
+    return {};
+  });
+  const months = Array.from({ length: 5 }, (_, index) => ({
+    month: `2027-0${index + 1}`,
+    dueDate: `2027-0${index + 1}-25`,
+    scheduledAmount: 400000,
+    paidAmount: 0,
+    remainingAmount: 400000,
+    status: 'unpaid',
+    isOverdue: false,
+  }));
+  const editorState = { schedule: { months }, loading: false, error: '', reload() {} };
+  const renderEditor = () => {
+    editorCursor = 0;
+    return editor.default({ state: editorState });
+  };
+  const uiNodes = tree => !tree || typeof tree !== 'object' ? [] : Array.isArray(tree) ? tree.flatMap(uiNodes) : [tree, ...uiNodes(tree.props?.children)];
+  const uiText = tree => Array.isArray(tree) ? tree.map(uiText).join(' ') : tree && typeof tree === 'object' ? uiText(tree.props?.children) : String(tree ?? '');
+  let editorTree = renderEditor();
+  assert.match(uiText(editorTree), /2027-01 — 2027-05/);
+  assert.match(uiText(editorTree), /Oyiga 400 000 so'm to‘lashi kerak/);
+  assert.match(uiText(editorTree), /Jami qolgan:\s+2 000 000 so'm/);
+  assert.doesNotMatch(uiText(editorTree), /2027-02/);
+  uiNodes(editorTree).find(node => node.type === 'Pressable' && uiText(node).includes('To‘liq ko‘rish')).props.onPress();
+  editorTree = renderEditor();
+  assert.match(uiText(editorTree), /2027-02/);
+  assert.match(uiText(editorTree), /2027-04/);
+  assert.match(uiText(editorTree), /Yig‘ish/);
+  console.log('Payment API contract, preview races and schedule summary: passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

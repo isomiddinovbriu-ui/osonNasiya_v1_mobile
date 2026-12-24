@@ -34,8 +34,31 @@ export default function AllocationEditor({ state, draft, onChange, amount = 0, d
   const preview = previewState?.preview;
   const showDirection = preview?.requiresDirection || !!draft?.direction;
   const issue = previewState?.error || "";
+  const scheduleMonths = state.schedule?.months ?? [];
+  const outstandingMonths = scheduleMonths.filter(month => month.remainingAmount > 0);
+  const monthlyAmounts = [...new Set(outstandingMonths.map(month => month.scheduledAmount))];
+  const firstOutstandingMonth = outstandingMonths[0];
+  const lastOutstandingMonth = outstandingMonths[outstandingMonths.length - 1];
+  const totalRemaining = outstandingMonths.reduce((total, month) => total + month.remainingAmount, 0);
   return <View style={styles.box}><View style={styles.header}><Text style={[styles.title, { flex: 1 }]}>{draft ? "To‘lov taqsimoti" : "Oyma-oy to‘lov jadvali"}</Text><Pressable onPress={() => { state.reload(); previewState?.reload(); }} disabled={disabled || state.loading} accessibilityRole="button" accessibilityLabel="Oylar jadvalini yangilash" style={styles.refresh}><Text style={styles.refreshText}>↻</Text></Pressable></View>
     {state.loading && <Text style={styles.hint}>Oylar yuklanmoqda...</Text>}{!!state.error && <Text style={styles.error}>{state.error}</Text>}
+    {!draft && state.schedule && !expanded && <View style={styles.scheduleSummary}>
+      {firstOutstandingMonth && lastOutstandingMonth ? <>
+        <Text style={styles.summaryPeriod}>
+          {firstOutstandingMonth.month === lastOutstandingMonth.month
+            ? formatPaymentMonthLabel(firstOutstandingMonth.month)
+            : `${formatPaymentMonthLabel(firstOutstandingMonth.month)} — ${formatPaymentMonthLabel(lastOutstandingMonth.month)}`}
+        </Text>
+        <Text style={styles.hint}>
+          {monthlyAmounts.length === 1
+            ? `Oyiga ${formatMoney(monthlyAmounts[0])} to‘lashi kerak`
+            : `Oylik to‘lov miqdori ${formatMoney(Math.min(...monthlyAmounts))} – ${formatMoney(Math.max(...monthlyAmounts))} oralig‘ida`}
+        </Text>
+        <Text style={styles.summaryAmount}>Jami qolgan: {formatMoney(totalRemaining)}</Text>
+      </> : <Text style={styles.hint}>
+        {scheduleMonths.length ? "Barcha oylar uchun to‘lovlar yopilgan." : "To‘lov jadvali mavjud emas."}
+      </Text>}
+    </View>}
     {draft && onChange && <>{(showDirection || draft.mode === "manual") ? <View style={styles.row}>{([ ["selected_month", "Oy va yo‘nalish"], ["manual", "Qo‘lda taqsimlash"] ] as const).map(([mode,label]) => <Pressable key={mode} disabled={disabled} onPress={() => onChange({ ...draft, mode, direction: null })} style={[styles.choice, draft.mode === mode && styles.selected]} accessibilityRole="radio" accessibilityState={{ selected: draft.mode === mode }}><Text>{label}</Text></Pressable>)}</View> : <Pressable disabled={disabled} onPress={() => onChange({ ...draft, mode: "manual", direction: null })} accessibilityRole="button"><Text style={styles.link}>Oylar bo‘yicha o‘zim taqsimlayman</Text></Pressable>}
     {draft.mode === "selected_month" && <>
       <Text style={styles.fieldLabel}>{showDirection ? "Qaysi oydan boshlansin?" : "To‘lov yoziladigan oy"}</Text>
@@ -56,11 +79,11 @@ export default function AllocationEditor({ state, draft, onChange, amount = 0, d
       </> : preview?.canSubmit ? <Text style={styles.hint}>Summa tanlangan oyga yoziladi.</Text> : null}
     </>}
     {draft.mode === "manual" && <Text style={styles.hint}>Olingan pulni kerakli oylar orasida bo‘ling. Jami: {formatMoney(Object.values(draft.amounts).reduce((s,v) => s + (Number(v) || 0), 0))} / {formatMoney(amount)}</Text>}</>}
-    {(draft?.mode === "selected_month" ? [] : draft || expanded ? state.schedule?.months : state.schedule?.months.slice(0, 3))?.map(m => <View key={m.month} style={styles.month}>
+    {(draft?.mode === "selected_month" ? [] : draft || expanded ? scheduleMonths : [])?.map(m => <View key={m.month} style={styles.month}>
       <Pressable disabled={!draft || draft.mode !== "selected_month" || disabled} onPress={() => draft && onChange?.({ ...draft, month: m.month })} accessibilityRole="button"><View style={styles.row}><Text style={styles.monthTitle}>{formatPaymentMonthLabel(m.month)}</Text><Text style={m.isOverdue ? styles.error : styles.hint}>{m.isOverdue ? "Kechikkan" : { paid: "To‘langan", partial: "Qisman", unpaid: "To‘lanmagan" }[m.status]}</Text></View><Text style={styles.hint}>Muddat: {formatContractDate(m.dueDate)}</Text><Text style={styles.hint}>Reja: {formatMoney(m.scheduledAmount)} · To‘langan: {formatMoney(m.paidAmount)}</Text><Text style={styles.monthTitle}>Qolgan: {formatMoney(m.remainingAmount)}</Text></Pressable>
       {draft?.mode === "manual" && m.remainingAmount > 0 && <MoneyInput value={draft.amounts[m.month] || ""} onChangeText={value => onChange?.({ ...draft, amounts: { ...draft.amounts, [m.month]: value } })} placeholder="Shu oyga summa" editable={!disabled} />}
     </View>)}
-    {!draft && (state.schedule?.months.length ?? 0) > 3 && <Pressable onPress={() => setExpanded(v => !v)}><Text style={styles.link}>{expanded ? "Yig‘ish" : "Barcha oylarni ko‘rish"}</Text></Pressable>}
+    {!draft && scheduleMonths.length > 0 && <Pressable onPress={() => setExpanded(v => !v)} accessibilityRole="button" accessibilityState={{ expanded }}><Text style={styles.link}>{expanded ? "Yig‘ish" : "To‘liq ko‘rish"}</Text></Pressable>}
     {previewState?.loading && <Text style={styles.hint}>Taqsimot tekshirilmoqda...</Text>}
     {!!issue && <View style={styles.warningBox} accessibilityRole="alert"><Text style={styles.warningTitle}>Taqsimotni tekshiring</Text><Text style={styles.warningText}>{issue}</Text><Pressable disabled={disabled || previewState?.loading} onPress={previewState?.reload} accessibilityRole="button"><Text style={styles.link}>Qayta tekshirish</Text></Pressable></View>}{preview?.canSubmit && preview.allocations.length > 0 && <View style={styles.preview}><Text style={styles.title}>Pul quyidagicha taqsimlanadi</Text>{preview.allocations.map(a => <View key={a.month} style={styles.previewRow}><Text style={styles.hint}>{formatPaymentMonthLabel(a.month)}</Text><Text style={styles.previewAmount}>{formatMoney(a.amount)}</Text></View>)}</View>}
     <Modal visible={monthPickerOpen} transparent animationType="slide" onRequestClose={() => setMonthPickerOpen(false)}>
@@ -87,4 +110,4 @@ const styles = StyleSheet.create({
   direction: { flex: 1, padding: 12, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: "#E0E7F0", backgroundColor: "white" }, smallHint: { color: "#8A99AC", fontSize: 11, lineHeight: 17 },
   preview: { backgroundColor: "#EBF7F0", padding: 13, borderRadius: 12, gap: 10 }, previewRow: { flexDirection: "row", justifyContent: "space-between", gap: 10 }, previewAmount: { color: "#23815A", fontSize: 12, fontWeight: "700" },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(23,37,54,0.35)" }, sheet: { height: "75%", maxHeight: 650, paddingHorizontal: 20, paddingTop: 12, backgroundColor: "white", borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 18 }, handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: "#DDE5EF", alignSelf: "center" }, modalTitle: { color: "#172536", fontSize: 19, fontWeight: "800" },
-  box: { gap: 12, padding: 14, backgroundColor: "#F5F8FC", borderRadius: 14, marginVertical: 12 }, title: { color: "#34445A", fontSize: 15, fontWeight: "700" }, hint: { color: "#718198", fontSize: 12, lineHeight: 19 }, error: { color: "#C3333D", fontSize: 12, lineHeight: 19 }, link: { color: "#1677D2", fontSize: 13, paddingVertical: 8, fontWeight: "600" }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, choice: { flex: 1, alignItems: "center", minHeight: 46, justifyContent: "center", padding: 10, borderWidth: 1, borderColor: "#DDE5EF", borderRadius: 10, backgroundColor: "white" }, selected: { borderColor: "#1677D2", backgroundColor: "#EAF4FF" }, month: { padding: 12, borderWidth: 1, borderColor: "#E2E9F2", borderRadius: 12, backgroundColor: "white", gap: 8 }, monthTitle: { color: "#44576F", fontSize: 13, fontWeight: "600", lineHeight: 21 } });
+  box: { gap: 12, padding: 14, backgroundColor: "#F5F8FC", borderRadius: 14, marginVertical: 12 }, scheduleSummary: { gap: 5, padding: 12, borderWidth: 1, borderColor: "#E2E9F2", borderRadius: 12, backgroundColor: "white" }, summaryPeriod: { color: "#44576F", fontSize: 13, fontWeight: "700" }, summaryAmount: { color: "#44576F", fontSize: 12, fontWeight: "700" }, title: { color: "#34445A", fontSize: 15, fontWeight: "700" }, hint: { color: "#718198", fontSize: 12, lineHeight: 19 }, error: { color: "#C3333D", fontSize: 12, lineHeight: 19 }, link: { color: "#1677D2", fontSize: 13, paddingVertical: 8, fontWeight: "600" }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, choice: { flex: 1, alignItems: "center", minHeight: 46, justifyContent: "center", padding: 10, borderWidth: 1, borderColor: "#DDE5EF", borderRadius: 10, backgroundColor: "white" }, selected: { borderColor: "#1677D2", backgroundColor: "#EAF4FF" }, month: { padding: 12, borderWidth: 1, borderColor: "#E2E9F2", borderRadius: 12, backgroundColor: "white", gap: 8 }, monthTitle: { color: "#44576F", fontSize: 13, fontWeight: "600", lineHeight: 21 } });
