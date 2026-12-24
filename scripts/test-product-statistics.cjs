@@ -70,7 +70,7 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   const product = { id: 'p1', name: 'Telefon', title: 'Model', universalId: 'UD1', createdAt: '2026-12-23' };
   requests[0].resolve({ products: [product], meta: { total: 41, todayTotal: 7, page: 1, limit: 20 } }); await tick();
   tree = render();
-  assert.match(text(tree), /Filtr bo‘yicha jami 41/);
+  assert.match(text(tree), /Filtr bo'yicha jami 41/);
   assert.match(text(tree), /Bugun yaratilgan 7/);
   find(tree, n => n.props?.accessibilityLabel === 'Telefon, mahsulot tafsiloti').props.onPress();
   assert.equal(routes[0].params.productId, 'p1');
@@ -83,7 +83,7 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   requests[2].resolve({ products: [], meta: { total: 0, todayTotal: 7, page: 1, limit: 20 } }); await tick();
   requests[1].resolve({ products: [product], meta: { total: 41, todayTotal: 7, page: 2, limit: 20 } }); await tick();
   tree = render(); assert.match(text(tree), /Mahsulot topilmadi/); assert.doesNotMatch(text(tree), /Telefon/);
-  press(tree, 'Sana oralig‘i'); tree = render(); await tick();
+  press(tree, 'Sana oralig'i'); tree = render(); await tick();
   find(tree, n => n.type === 'DateFilter' && n.props.label === 'Boshlanish sanasi').props.onChange('2026-12-24');
   tree = render(); await tick();
   assert.match(text(tree), /Boshlanish sanasi tugash sanasidan keyin/);

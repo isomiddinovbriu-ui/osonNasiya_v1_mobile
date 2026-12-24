@@ -5,16 +5,16 @@ import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    Keyboard,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { API_URL, ApiError, apiRequest, type User } from "./api";
 import AvatarImage from "./AvatarImage";
@@ -37,69 +37,69 @@ function StaffPermissions({ role = "employee" }: { role?: StaffRole }) {
     <View style={styles.permissionsCard}>
       <Text style={styles.permissionsTitle}>Xodimning rollari</Text>
 
-      {(role === "employee" || role === "product_creator") && <View style={styles.permissionItem}>
-        <View
-          style={[styles.permissionIcon, styles.productPermission]}
-        >
-          <SymbolView
-            name={{
-              ios: "shippingbox.fill",
-              android: "inventory_2",
-              web: "inventory_2",
-            }}
-            size={20}
-            tintColor="#7654B5"
-          />
+      {(role === "employee" || role === "product_creator") && (
+        <View style={styles.permissionItem}>
+          <View style={[styles.permissionIcon, styles.productPermission]}>
+            <SymbolView
+              name={{
+                ios: "shippingbox.fill",
+                android: "inventory_2",
+                web: "inventory_2",
+              }}
+              size={20}
+              tintColor="#7654B5"
+            />
+          </View>
+          <View style={styles.permissionCopy}>
+            <Text style={styles.permissionName}>Mahsulot yaratuvchi</Text>
+            <Text style={styles.permissionDescription}>
+              Katalogga mahsulot qo'shish
+            </Text>
+          </View>
         </View>
-        <View style={styles.permissionCopy}>
-          <Text style={styles.permissionName}>
-            Mahsulot yaratuvchi
-          </Text>
-          <Text style={styles.permissionDescription}>
-            Katalogga mahsulot qo‘shish
-          </Text>
+      )}
+      {(role === "employee" || role === "sotuvchi") && (
+        <View style={styles.permissionItem}>
+          <View style={[styles.permissionIcon, styles.salesPermission]}>
+            <SymbolView
+              name={{
+                ios: "bag.fill",
+                android: "storefront",
+                web: "storefront",
+              }}
+              size={20}
+              tintColor="#BA6B1F"
+            />
+          </View>
+          <View style={styles.permissionCopy}>
+            <Text style={styles.permissionName}>Sotuvchi</Text>
+            <Text style={styles.permissionDescription}>
+              Mijozga savdo qilish
+            </Text>
+          </View>
         </View>
-      </View>}
-      {(role === "employee" || role === "sotuvchi") && <View style={styles.permissionItem}>
-        <View style={[styles.permissionIcon, styles.salesPermission]}>
-          <SymbolView
-            name={{
-              ios: "bag.fill",
-              android: "storefront",
-              web: "storefront",
-            }}
-            size={20}
-            tintColor="#BA6B1F"
-          />
+      )}
+      {(role === "employee" || role === "yiguvchi") && (
+        <View style={styles.permissionItem}>
+          <View style={[styles.permissionIcon, styles.collectionPermission]}>
+            <SymbolView
+              name={{
+                ios: "creditcard.fill",
+                android: "payments",
+                web: "payments",
+              }}
+              size={20}
+              tintColor="#188064"
+            />
+          </View>
+          <View style={styles.permissionCopy}>
+            <Text style={styles.permissionName}>Yig'uvchi</Text>
+            <Text style={styles.permissionDescription}>
+              Mijozlardan to'lov qabul qilish
+            </Text>
+          </View>
         </View>
-        <View style={styles.permissionCopy}>
-          <Text style={styles.permissionName}>Sotuvchi</Text>
-          <Text style={styles.permissionDescription}>
-            Mijozga savdo qilish
-          </Text>
-        </View>
-      </View>}
-      {(role === "employee" || role === "yiguvchi") && <View style={styles.permissionItem}>
-        <View
-          style={[styles.permissionIcon, styles.collectionPermission]}
-        >
-          <SymbolView
-            name={{
-              ios: "creditcard.fill",
-              android: "payments",
-              web: "payments",
-            }}
-            size={20}
-            tintColor="#188064"
-          />
-        </View>
-        <View style={styles.permissionCopy}>
-          <Text style={styles.permissionName}>Yig‘uvchi</Text>
-          <Text style={styles.permissionDescription}>
-            Mijozlardan to‘lov qabul qilish
-          </Text>
-        </View>
-      </View>}
+      )}
     </View>
   );
 }
@@ -253,7 +253,7 @@ export default function StaffManagement({
       payload = createStaffPayload(name, phone, password, !!editingUser);
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : "Ma’lumotlarni tekshiring.",
+        error instanceof Error ? error.message : "Ma'lumotlarni tekshiring.",
       );
       return;
     }
@@ -279,7 +279,7 @@ export default function StaffManagement({
       setEditingUser(null);
       setFormOpen(false);
       onSuccess(
-        `${result.user.name || payload.name} ${editingUser ? "yangilandi" : "xodim sifatida qo‘shildi"}.`,
+        `${result.user.name || payload.name} ${editingUser ? "yangilandi" : "xodim sifatida qo'shildi"}.`,
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -292,7 +292,7 @@ export default function StaffManagement({
           ? "Bu telefon raqami band. Boshqa raqam kiriting."
           : error instanceof Error
             ? error.message
-            : "Xodimni saqlab bo‘lmadi.",
+            : "Xodimni saqlab bo'lmadi.",
       );
     } finally {
       saveInFlight.current = false;
@@ -353,12 +353,12 @@ export default function StaffManagement({
       }
       setDetailError(
         cause instanceof ApiError && cause.status === 400
-          ? "Xodim IDsi noto‘g‘ri."
+          ? "Xodim IDsi noto'g'ri."
           : cause instanceof ApiError && cause.status === 404
-            ? "Xodim topilmadi. Ro‘yxatni yangilang."
+            ? "Xodim topilmadi. Ro'yxatni yangilang."
             : cause instanceof Error
               ? cause.message
-              : "Xodim ma’lumotini yuklab bo‘lmadi.",
+              : "Xodim ma'lumotini yuklab bo'lmadi.",
       );
     } finally {
       if (request === detailRequest.current) setDetailLoading(false);
@@ -456,7 +456,7 @@ export default function StaffManagement({
         return;
       }
       setAvatarError(
-        cause instanceof Error ? cause.message : "Avatarni yuklab bo‘lmadi.",
+        cause instanceof Error ? cause.message : "Avatarni yuklab bo'lmadi.",
       );
     } finally {
       setAvatarBusy(false);
@@ -483,7 +483,7 @@ export default function StaffManagement({
         return;
       }
       setAvatarError(
-        cause instanceof Error ? cause.message : "Avatarni o‘chirib bo‘lmadi.",
+        cause instanceof Error ? cause.message : "Avatarni o'chirib bo'lmadi.",
       );
     } finally {
       setAvatarBusy(false);
@@ -492,7 +492,7 @@ export default function StaffManagement({
 
   function confirmDeleteUser(user: User) {
     onRequestDelete({
-      message: "Xodimni o‘chirishni tasdiqlaysizmi?",
+      message: "Xodimni o'chirishni tasdiqlaysizmi?",
       subject: user.name,
       detail: "Xodim tizimga kira olmaydi.",
       onConfirm: () => {
@@ -511,7 +511,7 @@ export default function StaffManagement({
       });
       setUsers((current) => current.filter((item) => item.id !== user.id));
       void loadUsers(searchRef.current);
-      onSuccess(`${user.name} o‘chirildi.`);
+      onSuccess(`${user.name} o'chirildi.`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {
         await onSessionExpired();
@@ -519,14 +519,14 @@ export default function StaffManagement({
       }
       setListError(
         cause instanceof ApiError && cause.status === 409
-          ? "Bu xodimga mijoz biriktirilgan. Avval mijozlarni boshqa xodimga o‘tkazing."
+          ? "Bu xodimga mijoz biriktirilgan. Avval mijozlarni boshqa xodimga o'tkazing."
           : cause instanceof ApiError && cause.status === 400
-            ? "Xodim IDsi noto‘g‘ri."
+            ? "Xodim IDsi noto'g'ri."
             : cause instanceof ApiError && cause.status === 404
-              ? "Xodim topilmadi. Ro‘yxatni yangilang."
+              ? "Xodim topilmadi. Ro'yxatni yangilang."
               : cause instanceof Error
                 ? cause.message
-                : "Xodimni o‘chirib bo‘lmadi.",
+                : "Xodimni o'chirib bo'lmadi.",
       );
     } finally {
       onBusyChange(false);
@@ -537,7 +537,7 @@ export default function StaffManagement({
     <View>
       <View style={styles.card}>
         <View style={styles.listHeading}>
-          <Text style={styles.title}>Xodimlar ro‘yxati</Text>
+          <Text style={styles.title}>Xodimlar ro'yxati</Text>
           <Pressable
             onPress={() => void loadUsers(searchRef.current)}
             disabled={loadingUsers}
@@ -556,7 +556,7 @@ export default function StaffManagement({
               setLoadingUsers(true);
               setSearch(value);
             }}
-            placeholder="Ism yoki telefon bo‘yicha qidirish"
+            placeholder="Ism yoki telefon bo'yicha qidirish"
             placeholderTextColor="#8A98A8"
             maxLength={100}
             autoCorrect={false}
@@ -592,7 +592,7 @@ export default function StaffManagement({
       )}
       {!loadingUsers && !listError && users.length === 0 && (
         <Text style={styles.empty}>
-          {search.trim() ? "Mos xodim topilmadi." : "Hozircha xodimlar yo‘q."}
+          {search.trim() ? "Mos xodim topilmadi." : "Hozircha xodimlar yo'q."}
         </Text>
       )}
       {!loadingUsers &&
@@ -666,7 +666,7 @@ export default function StaffManagement({
                   size={20}
                   tintColor="#FFFFFF"
                 />
-                <Text style={styles.manageButtonText}>Ma’lumotlar</Text>
+                <Text style={styles.manageButtonText}>Ma'lumotlar</Text>
               </Pressable>
               {item.role !== "super_admin" && item.role !== "org_admin" && (
                 <Pressable
@@ -701,7 +701,7 @@ export default function StaffManagement({
                 disabled={avatarBusy}
                 style={styles.detailBack}
                 accessibilityRole="button"
-                accessibilityLabel="Xodimlar ro‘yxatiga qaytish"
+                accessibilityLabel="Xodimlar ro'yxatiga qaytish"
               >
                 <Text style={styles.modalBackText}>‹ Xodimlarga qaytish</Text>
               </Pressable>
@@ -712,7 +712,7 @@ export default function StaffManagement({
                   <LoadingMark size={64} />
                   <Text style={styles.loadingText}>
                     {userDetail
-                      ? "Ma’lumotlar yangilanmoqda..."
+                      ? "Ma'lumotlar yangilanmoqda..."
                       : "Xodim yuklanmoqda..."}
                   </Text>
                 </View>
@@ -747,7 +747,7 @@ export default function StaffManagement({
                           (detailLoading || avatarBusy) && styles.disabled,
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel="Xodim ma’lumotlarini yangilash"
+                        accessibilityLabel="Xodim ma'lumotlarini yangilash"
                       >
                         <SymbolView
                           name={{
@@ -765,7 +765,11 @@ export default function StaffManagement({
                         uri={avatarUri(userDetail, avatarVersion)!}
                         style={styles.avatarLarge}
                         contentFit="cover"
-                        onError={() => setAvatarError("Avatar rasmini ochib bo‘lmadi. Qayta yangilab ko‘ring.")}
+                        onError={() =>
+                          setAvatarError(
+                            "Avatar rasmini ochib bo'lmadi. Qayta yangilab ko'ring.",
+                          )
+                        }
                       />
                     ) : (
                       <View style={styles.avatarLargeFallback}>
@@ -805,10 +809,18 @@ export default function StaffManagement({
                           (avatarBusy || pressed) && styles.disabled,
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel={userDetail.avatarUrl ? "Avatarni almashtirish" : "Avatar yuklash"}
+                        accessibilityLabel={
+                          userDetail.avatarUrl
+                            ? "Avatarni almashtirish"
+                            : "Avatar yuklash"
+                        }
                       >
                         <SymbolView
-                          name={{ ios: "photo.badge.plus", android: "add_photo_alternate", web: "add_photo_alternate" }}
+                          name={{
+                            ios: "photo.badge.plus",
+                            android: "add_photo_alternate",
+                            web: "add_photo_alternate",
+                          }}
                           size={19}
                           tintColor="#1677D2"
                         />
@@ -822,18 +834,23 @@ export default function StaffManagement({
                         <Pressable
                           onPress={() => setConfirmAvatarDelete(true)}
                           disabled={avatarBusy}
-                          style={({ pressed }) => [styles.avatarRemoveButton, (avatarBusy || pressed) && styles.disabled]}
+                          style={({ pressed }) => [
+                            styles.avatarRemoveButton,
+                            (avatarBusy || pressed) && styles.disabled,
+                          ]}
                           accessibilityRole="button"
-                          accessibilityLabel="Avatarni o‘chirish"
+                          accessibilityLabel="Avatarni o'chirish"
                         >
                           <SymbolView
-                            name={{ ios: "trash", android: "delete", web: "delete" }}
+                            name={{
+                              ios: "trash",
+                              android: "delete",
+                              web: "delete",
+                            }}
                             size={18}
                             tintColor="#C3333D"
                           />
-                          <Text style={styles.deleteText}>
-                            O‘chirish
-                          </Text>
+                          <Text style={styles.deleteText}>O'chirish</Text>
                         </Pressable>
                       )}
                     </View>
@@ -841,10 +858,15 @@ export default function StaffManagement({
                   <View style={styles.detailCard}>
                     <Text style={styles.detailSectionTitle}>Xodim haqida</Text>
                     <View style={styles.detailPermissions}>
-                      {userDetail.role === "super_admin" || userDetail.role === "org_admin" ? (
+                      {userDetail.role === "super_admin" ||
+                      userDetail.role === "org_admin" ? (
                         <>
                           <Text style={styles.detailLabel}>Rol</Text>
-                          <Text style={styles.detailValue}>{userDetail.role === "super_admin" ? "Super admin" : "Tashkilot admini"}</Text>
+                          <Text style={styles.detailValue}>
+                            {userDetail.role === "super_admin"
+                              ? "Super admin"
+                              : "Tashkilot admini"}
+                          </Text>
                         </>
                       ) : (
                         <StaffPermissions role={userDetail.role} />
@@ -860,7 +882,7 @@ export default function StaffManagement({
                     <Text style={styles.detailValue}>
                       {userDetail.createdAt
                         ? formatTashkentDate(userDetail.createdAt)
-                        : "Ma’lumot yo‘q"}
+                        : "Ma'lumot yo'q"}
                     </Text>
                     <View style={styles.detailDivider} />
                     <Text style={styles.detailLabel}>Yangilangan sana</Text>
@@ -909,7 +931,7 @@ export default function StaffManagement({
                       >
                         {copyStatus === "success"
                           ? "ID nusxalandi"
-                          : "ID ni nusxalab bo‘lmadi. Qayta urinib ko‘ring."}
+                          : "ID ni nusxalab bo'lmadi. Qayta urinib ko'ring."}
                       </Text>
                     )}
                   </View>
@@ -930,14 +952,14 @@ export default function StaffManagement({
                 style={styles.avatarConfirmScrim}
                 onPress={() => setConfirmAvatarDelete(false)}
                 accessibilityRole="button"
-                accessibilityLabel="Avatarni o‘chirish oynasini yopish"
+                accessibilityLabel="Avatarni o'chirish oynasini yopish"
               />
               <View style={styles.avatarConfirmCard}>
                 <Text style={styles.avatarConfirmTitle}>
-                  Avatarni o‘chirasizmi?
+                  Avatarni o'chirasizmi?
                 </Text>
                 <Text style={styles.avatarConfirmDetail}>
-                  {userDetail.name}ning avatari o‘chiriladi.
+                  {userDetail.name}ning avatari o'chiriladi.
                 </Text>
                 <View style={styles.avatarConfirmActions}>
                   <Pressable
@@ -953,7 +975,7 @@ export default function StaffManagement({
                     accessibilityRole="button"
                   >
                     <Text style={styles.avatarConfirmDeleteText}>
-                      O‘chirish
+                      O'chirish
                     </Text>
                   </Pressable>
                 </View>
@@ -1113,7 +1135,7 @@ export default function StaffManagement({
               <StaffPermissions />
               {editingUser && (
                 <Text style={styles.fieldHint}>
-                  Telefon yoki parol o‘zgarsa, xodim qayta kirishi kerak.
+                  Telefon yoki parol o'zgarsa, xodim qayta kirishi kerak.
                 </Text>
               )}
 
@@ -1131,8 +1153,8 @@ export default function StaffManagement({
                   {creating
                     ? "Saqlanmoqda..."
                     : editingUser
-                      ? "O‘zgarishlarni saqlash"
-                      : "Xodimni qo‘shish"}
+                      ? "O'zgarishlarni saqlash"
+                      : "Xodimni qo'shish"}
                 </Text>
               </Pressable>
               {editingUser && (
@@ -1253,7 +1275,12 @@ const styles = StyleSheet.create({
   copyIdStatus: { color: "#1677D2", fontSize: 12, marginTop: 4 },
   detailDivider: { height: 1, backgroundColor: "#EDF1F5", marginTop: 16 },
   avatarHint: { color: "#627184", fontSize: 13, marginTop: 4 },
-  avatarActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
+  avatarActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 16,
+  },
   avatarUploadButton: {
     flexGrow: 1,
     flexBasis: 140,
@@ -1284,8 +1311,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarUploadText: { color: "#1677D2", fontSize: 14, fontWeight: "700", flexShrink: 1 },
-  deleteText: { color: "#C3333D", fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  avatarUploadText: {
+    color: "#1677D2",
+    fontSize: 14,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  deleteText: {
+    color: "#C3333D",
+    fontSize: 14,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
   avatarConfirmOverlay: {
     position: "absolute",
     top: 0,

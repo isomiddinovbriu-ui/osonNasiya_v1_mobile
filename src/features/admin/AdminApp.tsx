@@ -4,43 +4,45 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ComponentProps,
 } from "react";
 import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    Keyboard,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarImage from "./AvatarImage";
-import NotificationMenu, { type NotificationCategory } from "./NotificationMenu";
 import CatalogMenu from "./CatalogMenu";
-import DashboardStats from "./DashboardStats";
-import ProductCreatorStats from "./ProductCreatorStats";
-import SellerSales from "./SellerSalesSection";
 import CollectorOpenPlans from "./CollectorOpenPlans";
+import DashboardStats from "./DashboardStats";
 import EmployeeModePicker from "./EmployeeModePicker";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
+import NotificationMenu, {
+    type NotificationCategory,
+} from "./NotificationMenu";
+import ProductCreatorStats from "./ProductCreatorStats";
 import { PullRefreshControl } from "./PullRefresh";
+import SellerSales from "./SellerSalesSection";
 import {
-  API_URL,
-  ApiError,
-  apiRequest,
-  getAuthSession,
-  type AuthResult,
-  type EmployeeMode,
-  type UserRole,
+    API_URL,
+    ApiError,
+    apiRequest,
+    getAuthSession,
+    type AuthResult,
+    type EmployeeMode,
+    type UserRole,
 } from "./api";
 import { createLoginCredentials } from "./authCredentials";
 import { toSessionUser, type SessionUser } from "./authMode";
@@ -51,15 +53,15 @@ import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import { getProductNotifications } from "./productNotifications";
 import { getRegionNotifications } from "./regionNotifications";
 import {
-  getRememberedLogin,
-  rememberLogin,
-  type LoginType,
+    getRememberedLogin,
+    rememberLogin,
+    type LoginType,
 } from "./rememberedLogin";
 import {
-  deleteStoredToken,
-  getStoredToken,
-  logoutStoredSession,
-  setStoredSession,
+    deleteStoredToken,
+    getStoredToken,
+    logoutStoredSession,
+    setStoredSession,
 } from "./session";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
@@ -107,7 +109,7 @@ const roleAppearance: Record<
     background: "#FFF0DE",
   },
   yiguvchi: {
-    label: "Yig‘uvchi",
+    label: "Yig'uvchi",
     icon: { ios: "creditcard.fill", android: "payments", web: "payments" },
     color: "#188064",
     background: "#E3F5EE",
@@ -192,12 +194,15 @@ export default function App() {
     null,
   );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [inactivePlansNotice, setInactivePlansNotice] = useState(0);
+  const [inactiveActionNotice, setInactiveActionNotice] = useState<{
+    kind: "plans" | "sales";
+    openedAt: number;
+  } | null>(null);
   useEffect(() => {
-    if (!inactivePlansNotice) return;
-    const timer = setTimeout(() => setInactivePlansNotice(0), 3500);
+    if (!inactiveActionNotice) return;
+    const timer = setTimeout(() => setInactiveActionNotice(null), 3500);
     return () => clearTimeout(timer);
-  }, [inactivePlansNotice]);
+  }, [inactiveActionNotice]);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const blurTargetRef = useRef<View | null>(null);
@@ -268,7 +273,7 @@ export default function App() {
           setError(
             error instanceof Error
               ? error.message
-              : "Sessiyani tekshirib bo‘lmadi.",
+              : "Sessiyani tekshirib bo'lmadi.",
           );
         }
       } finally {
@@ -365,10 +370,12 @@ export default function App() {
                 ? getRegionNotifications(token, { page: 1, limit: 1 })
                 : Promise.resolve(null),
               getCustomerNotifications(token, { page: 1, limit: 1 }),
-              canSeeMonthly ? apiRequest<{ unreadCount: number }>(
-                "/notifications/assignments?limit=1",
-                { headers: { Authorization: `Bearer ${token}` } },
-              ) : Promise.resolve(null),
+              canSeeMonthly
+                ? apiRequest<{ unreadCount: number }>(
+                    "/notifications/assignments?limit=1",
+                    { headers: { Authorization: `Bearer ${token}` } },
+                  )
+                : Promise.resolve(null),
               user?.role === "org_admin"
                 ? apiRequest<{ unreadCount: number }>(
                     "/notifications/payments?limit=1",
@@ -381,7 +388,9 @@ export default function App() {
             products.status === "fulfilled" ? products.value.unreadCount : null,
           );
           setRegionUnreadCount(
-            regions.status === "fulfilled" ? (regions.value?.unreadCount ?? null) : null,
+            regions.status === "fulfilled"
+              ? (regions.value?.unreadCount ?? null)
+              : null,
           );
           setCustomerUnreadCount(
             customers.status === "fulfilled"
@@ -529,7 +538,7 @@ export default function App() {
       setError(
         cause instanceof Error
           ? cause.message
-          : "Rolni tanlab bo‘lmadi. Qayta urinib ko‘ring.",
+          : "Rolni tanlab bo'lmadi. Qayta urinib ko'ring.",
       );
     } finally {
       modeChangeInFlight.current = false;
@@ -572,7 +581,7 @@ export default function App() {
     try {
       await logoutStoredSession();
     } catch {
-      setError("Serverdagi sessiyani yopib bo‘lmadi.");
+      setError("Serverdagi sessiyani yopib bo'lmadi.");
     } finally {
       setConfirmSignOut(false);
       setModePickerOpen(false);
@@ -618,7 +627,7 @@ export default function App() {
         await restoreRememberedLogin();
         setError("Sessiya tugadi. Qayta kiring.");
       } else {
-        setError(cause instanceof Error ? cause.message : "Yangilab bo‘lmadi.");
+        setError(cause instanceof Error ? cause.message : "Yangilab bo'lmadi.");
       }
     } finally {
       setRefreshing(false);
@@ -664,10 +673,14 @@ export default function App() {
     const avatarKey = profileImage;
     const homeActions: HomeAction[] = [
       {
-        title: "Sotuvchilar bo‘yicha statistika",
+        title: "Sotuvchilar bo'yicha statistika",
         shortTitle: "Sotuvchilar statistikasi",
         href: "/sellers-statistics" as Href,
-        icon: { ios: "chart.pie.fill", android: "pie_chart", web: "pie_chart" } as const,
+        icon: {
+          ios: "chart.pie.fill",
+          android: "pie_chart",
+          web: "pie_chart",
+        } as const,
       },
       ...(user.role === "org_admin"
         ? [
@@ -727,12 +740,25 @@ export default function App() {
       user.role === "super_admin"
         ? [
             {
-              title: "Ish ro‘yxati",
+              title: "Ish ro'yxati",
               href: "/collections" as Href,
               icon: {
                 ios: "list.bullet.clipboard",
                 android: "assignment",
                 web: "assignment",
+              } as const,
+            },
+          ]
+        : []),
+      ...(user.role === "yiguvchi"
+        ? [
+            {
+              title: "Qarzlarni undirish",
+              href: "/sales" as Href,
+              icon: {
+                ios: "creditcard",
+                android: "payments",
+                web: "payments",
               } as const,
             },
           ]
@@ -754,8 +780,8 @@ export default function App() {
       ...(user.role === "org_admin" || user.role === "super_admin"
         ? [
             {
-              title: "Bekor qilish so‘rovlari",
-              shortTitle: "So‘rovlar",
+              title: "Bekor qilish so'rovlari",
+              shortTitle: "So'rovlar",
               href: "/payment-void-requests" as Href,
               icon: {
                 ios: "checkmark.shield",
@@ -768,7 +794,7 @@ export default function App() {
       ...(user.role === "org_admin"
         ? [
             {
-              title: "To‘lov tahrirlari",
+              title: "To'lov tahrirlari",
               shortTitle: "Bildirishnomalar",
               href: "/payment-edit-notifications" as Href,
               icon: {
@@ -782,7 +808,7 @@ export default function App() {
       ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [
             {
-              title: "Oylik to‘lovlar",
+              title: "Oylik to'lovlar",
               href: "/monthly-payments" as Href,
               icon: {
                 ios: "calendar",
@@ -808,7 +834,7 @@ export default function App() {
       ...(user.role !== "product_creator" && user.role !== "super_admin"
         ? [
             {
-              title: "Aloqalar",
+              title: "Gaplashishlar",
               href: "/contacts" as Href,
               icon: {
                 ios: "phone.arrow.up.right",
@@ -898,20 +924,109 @@ export default function App() {
         : []),
     ];
     const notificationCategories: NotificationCategory[] = [
-      ...(user.role !== "product_creator" ? [{ title: "Oylik to‘lovlar", hint: "Muddati kelgan to‘lov eslatmalari", count: monthlyNotificationCount, href: "/monthly-payments", color: "#C45644", background: "#FFF0EC", icon: { ios: "calendar", android: "event", web: "event" } as const }] : []),
-      ...(user.role === "org_admin" ? [{ title: "Yangi to‘lovlar", hint: "Qabul qilingan pullar", count: paymentUnreadCount, href: "/notifications/payments", color: "#188064", background: "#E3F5EE", icon: { ios: "banknote", android: "payments", web: "payments" } as const }] : []),
-      ...(user.role !== "product_creator" ? [{ title: "Reja yangiliklari", hint: "Biriktirilgan ishlar va natijalar", count: assignmentUnreadCount, href: "/notifications/assignments", color: "#2369B5", background: "#EAF4FF", icon: { ios: "calendar", android: "event_note", web: "event_note" } as const }] : []),
-      { title: "Mijoz yangiliklari", hint: "Mijozlar haqidagi xabarlar", count: customerUnreadCount, href: "/notifications/customers", color: "#B9681B", background: "#FFF0DE", icon: { ios: "person.fill", android: "person", web: "person" } as const },
-      { title: "Mahsulot yangiliklari", hint: "Yangi mahsulotlar", count: productUnreadCount, href: "/notifications/products", color: "#7654B5", background: "#F0EAFC", icon: { ios: "shippingbox", android: "inventory_2", web: "inventory_2" } as const },
-      ...(user.role !== "product_creator" ? [{ title: "Hudud yangiliklari", hint: "Hududlardagi o‘zgarishlar", count: regionUnreadCount, href: "/notifications/regions", color: "#54806D", background: "#ECF5F0", icon: { ios: "map", android: "map", web: "map" } as const }] : []),
+      ...(user.role !== "product_creator"
+        ? [
+            {
+              title: "Oylik to'lovlar",
+              hint: "Muddati kelgan to'lov eslatmalari",
+              count: monthlyNotificationCount,
+              href: "/monthly-payments",
+              color: "#C45644",
+              background: "#FFF0EC",
+              icon: {
+                ios: "calendar",
+                android: "event",
+                web: "event",
+              } as const,
+            },
+          ]
+        : []),
+      ...(user.role === "org_admin"
+        ? [
+            {
+              title: "Yangi to'lovlar",
+              hint: "Qabul qilingan pullar",
+              count: paymentUnreadCount,
+              href: "/notifications/payments",
+              color: "#188064",
+              background: "#E3F5EE",
+              icon: {
+                ios: "banknote",
+                android: "payments",
+                web: "payments",
+              } as const,
+            },
+          ]
+        : []),
+      ...(user.role !== "product_creator"
+        ? [
+            {
+              title: "Reja yangiliklari",
+              hint: "Biriktirilgan ishlar va natijalar",
+              count: assignmentUnreadCount,
+              href: "/notifications/assignments",
+              color: "#2369B5",
+              background: "#EAF4FF",
+              icon: {
+                ios: "calendar",
+                android: "event_note",
+                web: "event_note",
+              } as const,
+            },
+          ]
+        : []),
+      {
+        title: "Mijoz yangiliklari",
+        hint: "Mijozlar haqidagi xabarlar",
+        count: customerUnreadCount,
+        href: "/notifications/customers",
+        color: "#B9681B",
+        background: "#FFF0DE",
+        icon: { ios: "person.fill", android: "person", web: "person" } as const,
+      },
+      {
+        title: "Mahsulot yangiliklari",
+        hint: "Yangi mahsulotlar",
+        count: productUnreadCount,
+        href: "/notifications/products",
+        color: "#7654B5",
+        background: "#F0EAFC",
+        icon: {
+          ios: "shippingbox",
+          android: "inventory_2",
+          web: "inventory_2",
+        } as const,
+      },
+      ...(user.role !== "product_creator"
+        ? [
+            {
+              title: "Hudud yangiliklari",
+              hint: "Hududlardagi o'zgarishlar",
+              count: regionUnreadCount,
+              href: "/notifications/regions",
+              color: "#54806D",
+              background: "#ECF5F0",
+              icon: { ios: "map", android: "map", web: "map" } as const,
+            },
+          ]
+        : []),
     ];
-    const notificationTotal = notificationCategories.reduce((sum, item) => sum + (item.count ?? 0), 0);
+    const notificationTotal = notificationCategories.reduce(
+      (sum, item) => sum + (item.count ?? 0),
+      0,
+    );
     const appearance = roleAppearance[user.role];
     return (
       <FullScreenLoading active={refreshing} message="Yangilanmoqda…">
         <View style={styles.root}>
           <StatusBar style="dark" />
-          <BlurTargetView ref={blurTargetRef} style={styles.contentLayer} importantForAccessibility={notificationsOpen ? "no-hide-descendants" : "auto"}>
+          <BlurTargetView
+            ref={blurTargetRef}
+            style={styles.contentLayer}
+            importantForAccessibility={
+              notificationsOpen ? "no-hide-descendants" : "auto"
+            }
+          >
             <View
               style={[styles.stickyHomeHeader, { paddingTop: insets.top + 8 }]}
             >
@@ -927,9 +1042,29 @@ export default function App() {
                 </View>
                 <View style={styles.headerActions}>
                   {user.role !== "super_admin" && (
-                    <Pressable style={styles.callIconButton} onPress={() => setNotificationsOpen(true)} accessibilityRole="button" accessibilityLabel={`Bildirishnomalar, jami ${notificationTotal} ta`} accessibilityState={{ expanded: notificationsOpen }}>
-                      <SymbolView name={{ ios: "bell.fill", android: "notifications", web: "notifications" }} tintColor="#1677D2" size={22} />
-                      {notificationTotal > 0 && <View style={styles.callBadge}><Text style={styles.callBadgeText}>{notificationTotal > 99 ? "99+" : notificationTotal}</Text></View>}
+                    <Pressable
+                      style={styles.callIconButton}
+                      onPress={() => setNotificationsOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Bildirishnomalar, jami ${notificationTotal} ta`}
+                      accessibilityState={{ expanded: notificationsOpen }}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "bell.fill",
+                          android: "notifications",
+                          web: "notifications",
+                        }}
+                        tintColor="#1677D2"
+                        size={22}
+                      />
+                      {notificationTotal > 0 && (
+                        <View style={styles.callBadge}>
+                          <Text style={styles.callBadgeText}>
+                            {notificationTotal > 99 ? "99+" : notificationTotal}
+                          </Text>
+                        </View>
+                      )}
                     </Pressable>
                   )}
                   {user.role !== "product_creator" &&
@@ -938,7 +1073,7 @@ export default function App() {
                         style={styles.callIconButton}
                         onPress={() => router.push("/contacts")}
                         accessibilityRole="button"
-                        accessibilityLabel={`Aloqalar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
+                        accessibilityLabel={`Gaplashishlar${dueCallCount !== null ? `, bugun va kechikkan ${dueCallCount} ta` : ""}`}
                       >
                         <SymbolView
                           name={{
@@ -1068,7 +1203,7 @@ export default function App() {
                     pressed && styles.newCustomerShortcutPressed,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel="Yangi mijoz qo‘shish va nasiya savdosini yaratish"
+                  accessibilityLabel="Yangi mijoz qo'shish va nasiya savdosini yaratish"
                 >
                   <View style={styles.newCustomerIcon}>
                     <SymbolView
@@ -1104,7 +1239,7 @@ export default function App() {
                 <Pressable
                   style={styles.modeSwitch}
                   accessibilityRole="button"
-                  accessibilityLabel={`Joriy rol: ${appearance.label}. Boshqa rolga o‘tish`}
+                  accessibilityLabel={`Joriy rol: ${appearance.label}. Boshqa rolga o'tish`}
                   onPress={() => {
                     setError("");
                     setModePickerOpen(true);
@@ -1119,7 +1254,7 @@ export default function App() {
                     tintColor="#1677D2"
                     size={20}
                   />
-                  <Text style={styles.modeSwitchText}>Boshqa rolga o‘tish</Text>
+                  <Text style={styles.modeSwitchText}>Boshqa rolga o'tish</Text>
                   <SymbolView
                     name={{
                       ios: "chevron.right",
@@ -1139,7 +1274,7 @@ export default function App() {
                   ]}
                   onPress={() => router.push("/staff")}
                   accessibilityRole="button"
-                  accessibilityLabel="Xodimlar: xodim qo‘shish va boshqarish"
+                  accessibilityLabel="Xodimlar: xodim qo'shish va boshqarish"
                 >
                   <View style={styles.staffShortcutIcon}>
                     <SymbolView
@@ -1155,7 +1290,7 @@ export default function App() {
                   <View style={styles.staffShortcutText}>
                     <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
                     <Text style={styles.staffShortcutDescription}>
-                      Xodim qo‘shish va boshqarish
+                      Xodim qo'shish va boshqarish
                     </Text>
                   </View>
                   <SymbolView
@@ -1170,9 +1305,27 @@ export default function App() {
                 </Pressable>
               )}
               {user.role === "product_creator" && <CatalogMenu />}
-              {user.role === "product_creator" && <ProductCreatorStats key={user.id} refreshKey={dashboardRefreshKey} onSessionExpired={expireCreatorSession} />}
-              {user.role === "yiguvchi" && <CollectorOpenPlans key={user.id} userId={user.id} refreshKey={dashboardRefreshKey} />}
-              {user.role === "sotuvchi" && <SellerSales key={user.id} refreshKey={dashboardRefreshKey} onSessionExpired={expireCreatorSession} />}
+              {user.role === "product_creator" && (
+                <ProductCreatorStats
+                  key={user.id}
+                  refreshKey={dashboardRefreshKey}
+                  onSessionExpired={expireCreatorSession}
+                />
+              )}
+              {user.role === "yiguvchi" && (
+                <CollectorOpenPlans
+                  key={user.id}
+                  userId={user.id}
+                  refreshKey={dashboardRefreshKey}
+                />
+              )}
+              {user.role === "sotuvchi" && (
+                <SellerSales
+                  key={user.id}
+                  refreshKey={dashboardRefreshKey}
+                  onSessionExpired={expireCreatorSession}
+                />
+              )}
               {user.role !== "product_creator" && user.role !== "sotuvchi" && (
                 <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
               )}
@@ -1184,7 +1337,7 @@ export default function App() {
               ]}
             >
               <View style={styles.homeDockHeading}>
-                <Text style={styles.homeDockTitle}>Bo‘limlar</Text>
+                <Text style={styles.homeDockTitle}>Bo'limlar</Text>
                 {homeActions.length > 4 && (
                   <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>
                 )}
@@ -1202,14 +1355,25 @@ export default function App() {
                     style={styles.homeDockItem}
                     onPress={() => {
                       if (user.role === "sotuvchi") router.push("/statistics");
-                      else homeScrollRef.current?.scrollTo({ y: 0, animated: true });
+                      else
+                        homeScrollRef.current?.scrollTo({
+                          y: 0,
+                          animated: true,
+                        });
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={user.role === "sotuvchi" ? "Statistika" : "Statistika, bosh sahifa"}
+                    accessibilityLabel={
+                      user.role === "sotuvchi"
+                        ? "Statistika"
+                        : "Statistika, bosh sahifa"
+                    }
                     accessibilityState={{ selected: user.role !== "sotuvchi" }}
                   >
                     <View
-                      style={[styles.homeDockIcon, user.role !== "sotuvchi" && styles.homeDockIconSelected]}
+                      style={[
+                        styles.homeDockIcon,
+                        user.role !== "sotuvchi" && styles.homeDockIconSelected,
+                      ]}
                     >
                       <SymbolView
                         name={{
@@ -1217,14 +1381,17 @@ export default function App() {
                           android: "bar_chart",
                           web: "bar_chart",
                         }}
-                        tintColor={user.role === "sotuvchi" ? "#1677D2" : "#FFFFFF"}
+                        tintColor={
+                          user.role === "sotuvchi" ? "#1677D2" : "#FFFFFF"
+                        }
                         size={22}
                       />
                     </View>
                     <Text
                       style={[
                         styles.homeDockLabel,
-                        user.role !== "sotuvchi" && styles.homeDockLabelSelected,
+                        user.role !== "sotuvchi" &&
+                          styles.homeDockLabelSelected,
                       ]}
                     >
                       Statistika
@@ -1232,40 +1399,95 @@ export default function App() {
                   </Pressable>
                 )}
                 {homeActions.map((action) => {
-                  const creatorPlanDisabled = user.role === "product_creator" && String(action.href) === "/assignments";
+                  const creatorPlanDisabled =
+                    user.role === "product_creator" &&
+                    String(action.href) === "/assignments";
+                  const sellerPlanDisabled =
+                    user.role === "sotuvchi" &&
+                    String(action.href) === "/assignments";
+                  const sellerSalesDisabled =
+                    user.role === "sotuvchi" &&
+                    String(action.href) === "/sales";
+                  const inactive =
+                    creatorPlanDisabled ||
+                    sellerPlanDisabled ||
+                    sellerSalesDisabled;
                   return (
-                  <Pressable
-                    key={action.title}
-                    style={[styles.homeDockItem, (creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments")) && styles.inactiveDockItem]}
-                    onPress={() => {
-                      if (creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments")) {
-                        setInactivePlansNotice(Date.now());
-                        return;
+                    <Pressable
+                      key={action.title}
+                      style={[
+                        styles.homeDockItem,
+                        inactive && styles.inactiveDockItem,
+                      ]}
+                      onPress={() => {
+                        if (inactive) {
+                          setInactiveActionNotice({
+                            kind: sellerSalesDisabled ? "sales" : "plans",
+                            openedAt: Date.now(),
+                          });
+                          return;
+                        }
+                        router.push(action.href);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={action.title}
+                      accessibilityHint={
+                        inactive ? "Bu bo'lim hali faol emas" : undefined
                       }
-                      router.push(action.href);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={action.title}
-                    accessibilityHint={creatorPlanDisabled || (user.role === "sotuvchi" && String(action.href) === "/assignments") ? "Bu bo‘lim hali faol emas" : undefined}
-                  >
-                    <View style={styles.homeDockIcon}>
-                      <SymbolView
-                        name={action.icon}
-                        tintColor="#1677D2"
-                        size={21}
-                      />
-                    </View>
-                    <Text style={styles.homeDockLabel} numberOfLines={2}>
-                      {action.shortTitle ?? action.title}
-                    </Text>
-                  </Pressable>
+                    >
+                      <View style={styles.homeDockIcon}>
+                        <SymbolView
+                          name={action.icon}
+                          tintColor="#1677D2"
+                          size={21}
+                        />
+                      </View>
+                      <Text style={styles.homeDockLabel} numberOfLines={2}>
+                        {action.shortTitle ?? action.title}
+                      </Text>
+                    </Pressable>
                   );
                 })}
               </ScrollView>
             </View>
           </BlurTargetView>
-          {!!inactivePlansNotice && <View style={[styles.inactivePlansToast, { bottom: insets.bottom + 110 }]} accessibilityRole="alert"><View style={{ flex: 1, gap: 4 }}><Text style={styles.inactivePlansTitle}>Rejalar hali faol emas</Text><Text style={styles.inactivePlansText}>{user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo‘lim keyinroq ochiladi.</Text></View><Pressable onPress={() => setInactivePlansNotice(0)} accessibilityRole="button" accessibilityLabel="Xabarni yopish" style={{ padding: 10 }}><Text style={styles.inactivePlansText}>×</Text></Pressable></View>}
-          {notificationsOpen && <NotificationMenu categories={notificationCategories} blurTarget={blurTargetRef} onClose={closeNotifications} />}
+          {!!inactiveActionNotice && (
+            <View
+              style={[
+                styles.inactivePlansToast,
+                { bottom: insets.bottom + 110 },
+              ]}
+              accessibilityRole="alert"
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.inactivePlansTitle}>
+                  {inactiveActionNotice.kind === "sales"
+                    ? "Qarzlarni undirish hozircha faol emas"
+                    : "Rejalar hali faol emas"}
+                </Text>
+                <Text style={styles.inactivePlansText}>
+                  {inactiveActionNotice.kind === "sales"
+                    ? "Sotuvchi roli uchun bu bo'lim keyinroq ochiladi."
+                    : `${user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo'lim keyinroq ochiladi.`}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setInactiveActionNotice(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Xabarni yopish"
+                style={{ padding: 10 }}
+              >
+                <Text style={styles.inactivePlansText}>×</Text>
+              </Pressable>
+            </View>
+          )}
+          {notificationsOpen && (
+            <NotificationMenu
+              categories={notificationCategories}
+              blurTarget={blurTargetRef}
+              onClose={closeNotifications}
+            />
+          )}
           {confirmSignOut && (
             <View style={styles.signOutOverlay} accessibilityViewIsModal>
               <BlurView
@@ -1291,7 +1513,7 @@ export default function App() {
                     onPress={() => setConfirmSignOut(false)}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.signOutActionText}>Yo‘q</Text>
+                    <Text style={styles.signOutActionText}>Yo'q</Text>
                   </Pressable>
                   <Pressable
                     style={[styles.signOutAction, styles.confirmAction]}
@@ -1646,7 +1868,7 @@ export default function App() {
                     onPress={() => setShowPassword((current) => !current)}
                     accessibilityRole="button"
                     accessibilityLabel={
-                      showPassword ? "Parolni yashirish" : "Parolni ko‘rsatish"
+                      showPassword ? "Parolni yashirish" : "Parolni ko'rsatish"
                     }
                     style={styles.showPasswordButton}
                   >
@@ -1659,7 +1881,7 @@ export default function App() {
                   onPress={() => setShowPassword((current) => !current)}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    showPassword ? "Parolni yashirish" : "Parolni ko‘rsatish"
+                    showPassword ? "Parolni yashirish" : "Parolni ko'rsatish"
                   }
                   style={styles.showPasswordButton}
                 >
@@ -1714,7 +1936,7 @@ export default function App() {
                       onPress={deleteDigit}
                       disabled={loading || password.length === 0}
                       accessibilityRole="button"
-                      accessibilityLabel="Oxirgi raqamni o‘chirish"
+                      accessibilityLabel="Oxirgi raqamni o'chirish"
                     >
                       <Text style={styles.deleteKeyText}>⌫</Text>
                     </Pressable>
@@ -1779,7 +2001,23 @@ export default function App() {
 
 const styles = StyleSheet.create({
   inactiveDockItem: { opacity: 0.4 },
-  inactivePlansToast: { position: "absolute", left: 20, right: 20, maxWidth: 520, alignSelf: "center", borderRadius: 15, padding: 16, backgroundColor: "#FFF5E7", borderWidth: 1, borderColor: "#F4D8AA", flexDirection: "row", alignItems: "center", gap: 10, zIndex: 20, elevation: 10 },
+  inactivePlansToast: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    maxWidth: 520,
+    alignSelf: "center",
+    borderRadius: 15,
+    padding: 16,
+    backgroundColor: "#FFF5E7",
+    borderWidth: 1,
+    borderColor: "#F4D8AA",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    zIndex: 20,
+    elevation: 10,
+  },
   inactivePlansTitle: { color: "#8C5B21", fontSize: 14, fontWeight: "700" },
   inactivePlansText: { color: "#A17C4F", fontSize: 12, lineHeight: 18 },
   root: { flex: 1, backgroundColor: "#F7F8FC" },

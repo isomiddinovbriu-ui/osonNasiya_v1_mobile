@@ -4,18 +4,18 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    FlatList,
+    Image,
+    Keyboard,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { API_URL, ApiError, apiRequest } from "./api";
 import { formatDate } from "./customers";
@@ -79,16 +79,17 @@ function parseWarrantyPeriod(value: string) {
   if (!match) return null;
   const years = Number(match[1]);
   const months = Number(match[2] ?? 0);
-  return months <= 11 && (years > 0 || months > 0)
-    ? { years, months }
-    : null;
+  return months <= 11 && (years > 0 || months > 0) ? { years, months } : null;
 }
 
 function formatWarrantyPeriod(value: string | null) {
   if (!value) return "Kiritilmagan";
   const period = parseWarrantyPeriod(value);
   return period
-    ? [period.years && `${period.years} yil`, period.months && `${period.months} oy`]
+    ? [
+        period.years && `${period.years} yil`,
+        period.months && `${period.months} oy`,
+      ]
         .filter(Boolean)
         .join(" ")
     : value;
@@ -144,9 +145,7 @@ export default function CatalogManagement({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pickerType, setPickerType] = useState<"group" | null>(
-    null,
-  );
+  const [pickerType, setPickerType] = useState<"group" | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
   const [groupSearchResult, setGroupSearchResult] = useState<{
     query: string;
@@ -206,11 +205,7 @@ export default function CatalogManagement({
   }, [refreshRequest, refresh, onRefreshComplete]);
 
   useEffect(() => {
-    if (
-      mode !== "groups" ||
-      createCategoryRequest === 0
-    )
-      return;
+    if (mode !== "groups" || createCategoryRequest === 0) return;
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
@@ -335,7 +330,12 @@ export default function CatalogManagement({
     groups.find((category) => category.id === preferredGroupId)?.id ??
     newestCategory(groups)?.id ??
     null;
-  const groupProducts = useGroupProducts<Product>(token, mode === "products" ? groupId : null, products, onSessionExpired);
+  const groupProducts = useGroupProducts<Product>(
+    token,
+    mode === "products" ? groupId : null,
+    products,
+    onSessionExpired,
+  );
   const visibleProducts = groupProducts.products;
 
   function clearProductForm() {
@@ -574,7 +574,7 @@ export default function CatalogManagement({
       },
       "O'chirildi.",
       false,
-      "O‘chirilmoqda...",
+      "O'chirilmoqda...",
     );
   }
 
@@ -692,24 +692,24 @@ export default function CatalogManagement({
 
   function categoryRow(item: Category) {
     const relatedCount = productCountByGroup.get(item.id) ?? 0;
-    const openChildren = () => router.push({ pathname: "/catalog/products", params: { groupId: item.id } });
+    const openChildren = () =>
+      router.push({
+        pathname: "/catalog/products",
+        params: { groupId: item.id },
+      });
 
     return (
       <View key={item.id} style={styles.itemCard}>
         <Pressable
           onPress={openChildren}
           accessibilityRole="button"
-          accessibilityLabel={
-            `${item.name} guruhining mahsulotlari`
-          }
+          accessibilityLabel={`${item.name} guruhining mahsulotlari`}
         >
           <Text style={styles.itemType}>GURUH</Text>
           <Text style={styles.itemName} numberOfLines={2}>
             {item.name}
           </Text>
-          <Text style={styles.hint}>
-            {relatedCount} ta mahsulot
-          </Text>
+          <Text style={styles.hint}>{relatedCount} ta mahsulot</Text>
         </Pressable>
         <View style={styles.categoryActionRow}>
           <Pressable
@@ -734,9 +734,7 @@ export default function CatalogManagement({
             onPress={openChildren}
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel={
-              `${item.name} guruhining mahsulotlarini boshqarish`
-            }
+            accessibilityLabel={`${item.name} guruhining mahsulotlarini boshqarish`}
           >
             <SymbolView
               name={{
@@ -747,9 +745,7 @@ export default function CatalogManagement({
               size={20}
               tintColor="#FFFFFF"
             />
-            <Text style={styles.manageButtonText}>
-              Mahsulotlar
-            </Text>
+            <Text style={styles.manageButtonText}>Mahsulotlar</Text>
           </Pressable>
           <Pressable
             style={[
@@ -791,9 +787,7 @@ export default function CatalogManagement({
       {mode !== "groups" && (
         <View style={[styles.card, styles.sectionSelector]}>
           <View style={styles.heading}>
-            <Text style={styles.title}>
-              Guruhni tanlang
-            </Text>
+            <Text style={styles.title}>Guruhni tanlang</Text>
             {mode === "products" && (
               <Pressable
                 style={[
@@ -828,7 +822,16 @@ export default function CatalogManagement({
               {error}
             </Text>
           )}
-          {!!groupProducts.error && <View><Text style={styles.error}>{groupProducts.error}</Text><Action title="Qayta yuklash" onPress={groupProducts.reload} secondary /></View>}
+          {!!groupProducts.error && (
+            <View>
+              <Text style={styles.error}>{groupProducts.error}</Text>
+              <Action
+                title="Qayta yuklash"
+                onPress={groupProducts.reload}
+                secondary
+              />
+            </View>
+          )}
           <>
             {mode === "products" && <Text style={styles.label}>Guruh</Text>}
             <Pressable
@@ -896,9 +899,7 @@ export default function CatalogManagement({
             />
             <View style={styles.groupPickerSheet}>
               <View style={styles.groupPickerHeading}>
-                <Text style={styles.title}>
-                  Guruhni tanlang
-                </Text>
+                <Text style={styles.title}>Guruhni tanlang</Text>
                 <Pressable
                   style={styles.groupPickerClose}
                   onPress={closePicker}
@@ -926,29 +927,20 @@ export default function CatalogManagement({
                   style={styles.groupPickerSearchInput}
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
-                  placeholder={
-                    "Guruh nomini qidiring"
-                  }
+                  placeholder={"Guruh nomini qidiring"}
                   placeholderTextColor="#8A98A8"
                   autoCorrect={false}
-                  accessibilityLabel={
-                    "Guruh nomi bo'yicha qidirish"
-                  }
+                  accessibilityLabel={"Guruh nomi bo'yicha qidirish"}
                 />
               </View>
               <FlatList
                 data={filteredPickerItems}
                 keyExtractor={(item) => item.id}
-                extraData={[
-                  selectedPickerId,
-                  productCountByGroup,
-                ]}
+                extraData={[selectedPickerId, productCountByGroup]}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.groupPickerList}
                 ListEmptyComponent={
-                  <Text style={styles.groupPickerEmpty}>
-                    Guruh topilmadi.
-                  </Text>
+                  <Text style={styles.groupPickerEmpty}>Guruh topilmadi.</Text>
                 }
                 renderItem={({ item }) => (
                   <Pressable
@@ -1006,7 +998,7 @@ export default function CatalogManagement({
         </Modal>
       )}
 
-      {(mode === "groups") && (
+      {mode === "groups" && (
         <Modal
           visible={formOpen}
           transparent
@@ -1036,9 +1028,7 @@ export default function CatalogManagement({
                 accessibilityRole="button"
                 style={styles.modalBack}
               >
-                <Text style={styles.modalBackText}>
-                  ‹ Guruhlarga qaytish
-                </Text>
+                <Text style={styles.modalBackText}>‹ Guruhlarga qaytish</Text>
               </Pressable>
               <Text style={styles.title}>
                 {editingCategory ? "Guruh nomini o'zgartirish" : "Yangi guruh"}
@@ -1054,9 +1044,7 @@ export default function CatalogManagement({
                 </Text>
               )}
               <Text style={styles.label}>
-                {editingCategory
-                  ? "Yangi nom"
-                  : "Guruh nomi"}
+                {editingCategory ? "Yangi nom" : "Guruh nomi"}
               </Text>
               <TextInput
                 ref={categoryNameInputRef}
@@ -1070,9 +1058,7 @@ export default function CatalogManagement({
               />
               <Action
                 title={
-                  editingCategory
-                    ? "O'zgarishni saqlash"
-                    : "Guruhni yaratish"
+                  editingCategory ? "O'zgarishni saqlash" : "Guruhni yaratish"
                 }
                 onPress={saveCategory}
                 disabled={busy}
@@ -1088,7 +1074,7 @@ export default function CatalogManagement({
         </Modal>
       )}
 
-      {(mode === "groups") && (
+      {mode === "groups" && (
         <View style={styles.list}>
           <View style={[styles.heading, styles.listHeading]}>
             <Text style={[styles.listTitle, styles.listTitleInRow]}>
@@ -1103,9 +1089,7 @@ export default function CatalogManagement({
               onPress={() => void refresh()}
               disabled={loading || busy}
               accessibilityRole="button"
-              accessibilityLabel={
-                "Guruhlar ro'yxatini yangilash"
-              }
+              accessibilityLabel={"Guruhlar ro'yxatini yangilash"}
             >
               <SymbolView
                 name={{
@@ -1142,7 +1126,9 @@ export default function CatalogManagement({
             !categorySearchError &&
             categoryItems.length === 0 && (
               <Text style={styles.hint_red}>
-                {groupSearchQuery ? "Mos guruh topilmadi." : "Hali guruh yo'q. Yuqoridagi tugma orqali birinchisini yarating."}
+                {groupSearchQuery
+                  ? "Mos guruh topilmadi."
+                  : "Hali guruh yo'q. Yuqoridagi tugma orqali birinchisini yarating."}
               </Text>
             )}
           {categoryItems.map(categoryRow)}
@@ -1151,11 +1137,9 @@ export default function CatalogManagement({
 
       {mode === "products" && !!selectedGroup && (
         <View style={styles.card}>
-          <Text style={styles.title}>
-            “{selectedGroup.name}” mahsulotlari
-          </Text>
+          <Text style={styles.title}>“{selectedGroup.name}” mahsulotlari</Text>
           <Text style={styles.hint}>
-            Yangi mahsulot shu guruhga qo‘shiladi.
+            Yangi mahsulot shu guruhga qo'shiladi.
           </Text>
           <Action
             title="+ Yangi mahsulot qo'shish"
@@ -1181,9 +1165,9 @@ export default function CatalogManagement({
               ? () => setPreviewImage(null)
               : confirmLowPrice
                 ? () => setConfirmLowPrice(false)
-              : formOpen
-                ? closeProductForm
-                : closeProductDetail
+                : formOpen
+                  ? closeProductForm
+                  : closeProductDetail
           }
         >
           <KeyboardAvoidingView
@@ -1219,20 +1203,45 @@ export default function CatalogManagement({
                   </Text>
                   <Text style={styles.hint}>
                     {editingProduct
-                      ? `${groups.find(group => group.id === productGroupId)?.name ?? selectedGroup.name} guruhidagi mahsulot`
-                      : `“${selectedGroup.name}” guruhiga qo‘shiladi.`}
+                      ? `${groups.find((group) => group.id === productGroupId)?.name ?? selectedGroup.name} guruhidagi mahsulot`
+                      : `“${selectedGroup.name}” guruhiga qo'shiladi.`}
                   </Text>
                   {!!error && (
                     <Text style={styles.error} accessibilityRole="alert">
                       {error}
                     </Text>
                   )}
-                  {editingProduct && <>
-                    <Text style={styles.label}>Guruh</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                      {groups.map(group => <Pressable key={group.id} disabled={busy} style={[styles.editGroupChoice, productGroupId === group.id && styles.editGroupChoiceSelected]} onPress={() => setProductGroupId(group.id)} accessibilityRole="radio" accessibilityState={{ selected: productGroupId === group.id }}><Text style={styles.editGroupChoiceText}>{group.name}</Text></Pressable>)}
-                    </ScrollView>
-                  </>}
+                  {editingProduct && (
+                    <>
+                      <Text style={styles.label}>Guruh</Text>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 8 }}
+                      >
+                        {groups.map((group) => (
+                          <Pressable
+                            key={group.id}
+                            disabled={busy}
+                            style={[
+                              styles.editGroupChoice,
+                              productGroupId === group.id &&
+                                styles.editGroupChoiceSelected,
+                            ]}
+                            onPress={() => setProductGroupId(group.id)}
+                            accessibilityRole="radio"
+                            accessibilityState={{
+                              selected: productGroupId === group.id,
+                            }}
+                          >
+                            <Text style={styles.editGroupChoiceText}>
+                              {group.name}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    </>
+                  )}
                   <Text style={styles.label}>Mahsulot nomi</Text>
                   <TextInput
                     style={styles.input}
@@ -1482,21 +1491,36 @@ export default function CatalogManagement({
                   accessibilityLabel="Tasdiqlash oynasini yopish"
                 />
                 <View style={styles.lowPriceCard}>
-                  <Text style={styles.lowPriceTitle}>Past narxda saqlaysizmi?</Text>
+                  <Text style={styles.lowPriceTitle}>
+                    Past narxda saqlaysizmi?
+                  </Text>
                   <Text style={styles.lowPriceDescription}>
-                    Eng past sotilish narxi asl narxdan kam. Shu qiymatlarni saqlashga aminmisiz?
+                    Eng past sotilish narxi asl narxdan kam. Shu qiymatlarni
+                    saqlashga aminmisiz?
                   </Text>
                   <View style={styles.lowPriceValues}>
-                    <Text style={styles.lowPriceValue}>Asl narx: {formatPrice(parsedOriginalPrice)}</Text>
-                    <Text style={styles.lowPriceValue}>Eng past narx: {formatPrice(parsedMinSellingPrice)}</Text>
+                    <Text style={styles.lowPriceValue}>
+                      Asl narx: {formatPrice(parsedOriginalPrice)}
+                    </Text>
+                    <Text style={styles.lowPriceValue}>
+                      Eng past narx: {formatPrice(parsedMinSellingPrice)}
+                    </Text>
                   </View>
                   <View style={styles.lowPriceActions}>
-                    <Pressable style={[styles.lowPriceAction, styles.lowPriceCancel]}
-                      onPress={() => setConfirmLowPrice(false)} accessibilityRole="button">
-                      <Text style={styles.lowPriceActionText}>Bekor qilish</Text>
+                    <Pressable
+                      style={[styles.lowPriceAction, styles.lowPriceCancel]}
+                      onPress={() => setConfirmLowPrice(false)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.lowPriceActionText}>
+                        Bekor qilish
+                      </Text>
                     </Pressable>
-                    <Pressable style={[styles.lowPriceAction, styles.lowPriceConfirm]}
-                      onPress={() => saveProduct(true)} accessibilityRole="button">
+                    <Pressable
+                      style={[styles.lowPriceAction, styles.lowPriceConfirm]}
+                      onPress={() => saveProduct(true)}
+                      accessibilityRole="button"
+                    >
                       <Text style={styles.lowPriceActionText}>Ha, saqlash</Text>
                     </Pressable>
                   </View>
@@ -1543,10 +1567,15 @@ export default function CatalogManagement({
           <Text style={styles.listTitle}>
             Mavjud mahsulotlar · {visibleProducts.length}
           </Text>
-          {groupProducts.loading && <Text style={styles.hint}>Mahsulotlar yuklanmoqda...</Text>}
-          {!loading && !groupProducts.loading && !groupProducts.error && visibleProducts.length === 0 && (
-            <Text style={styles.hint}>Bu guruhda hali mahsulot yo‘q.</Text>
+          {groupProducts.loading && (
+            <Text style={styles.hint}>Mahsulotlar yuklanmoqda...</Text>
           )}
+          {!loading &&
+            !groupProducts.loading &&
+            !groupProducts.error &&
+            visibleProducts.length === 0 && (
+              <Text style={styles.hint}>Bu guruhda hali mahsulot yo'q.</Text>
+            )}
           {visibleProducts.map((product) => {
             return (
               <View key={product.id} style={styles.itemCard}>
@@ -1717,38 +1746,35 @@ function WarrantyPeriodPicker({
       </View>
       <Text style={styles.warrantyHint}>Oylarni tanlang</Text>
       <View style={styles.warrantyOptions}>
-        {Array.from({ length: 11 }, (_, index) => index + 1).map(
-          (month) => (
-            <Pressable
-              key={month}
+        {Array.from({ length: 11 }, (_, index) => index + 1).map((month) => (
+          <Pressable
+            key={month}
+            style={[
+              styles.warrantyOption,
+              selected?.months === month && styles.warrantyOptionSelected,
+              disabled && styles.disabled,
+            ]}
+            onPress={() =>
+              updateSelection(
+                selected?.years ?? 0,
+                selected?.months === month ? 0 : month,
+              )
+            }
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={`${month} oy`}
+            accessibilityState={{ selected: selected?.months === month }}
+          >
+            <Text
               style={[
-                styles.warrantyOption,
-                selected?.months === month && styles.warrantyOptionSelected,
-                disabled && styles.disabled,
+                styles.warrantyOptionText,
+                selected?.months === month && styles.warrantyOptionTextSelected,
               ]}
-              onPress={() =>
-                updateSelection(
-                  selected?.years ?? 0,
-                  selected?.months === month ? 0 : month,
-                )
-              }
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={`${month} oy`}
-              accessibilityState={{ selected: selected?.months === month }}
             >
-              <Text
-                style={[
-                  styles.warrantyOptionText,
-                  selected?.months === month &&
-                    styles.warrantyOptionTextSelected,
-                ]}
-              >
-                {month} oy
-              </Text>
-            </Pressable>
-          ),
-        )}
+              {month} oy
+            </Text>
+          </Pressable>
+        ))}
       </View>
       {selected && (
         <Text style={styles.warrantySummary}>
@@ -1798,8 +1824,18 @@ function Action({
 }
 
 const styles = StyleSheet.create({
-  editGroupChoice: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#D7DFE8" },
-  editGroupChoiceSelected: { backgroundColor: "#EAF4FF", borderColor: "#1677D2" },
+  editGroupChoice: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#D7DFE8",
+  },
+  editGroupChoiceSelected: {
+    backgroundColor: "#EAF4FF",
+    borderColor: "#1677D2",
+  },
   editGroupChoiceText: { color: "#34465A", fontSize: 14, fontWeight: "600" },
   groupModalOverlay: {
     flex: 1,
@@ -1821,18 +1857,87 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   modalScreen: { flex: 1, backgroundColor: "#F6F8FB" },
-  lowPriceOverlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 30, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
-  lowPriceScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(23, 37, 54, 0.42)" },
-  lowPriceCard: { width: "100%", maxWidth: 340, borderRadius: 22, backgroundColor: "#FFFFFF", padding: 24, alignItems: "center", shadowColor: "#263A52", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 10 },
-  lowPriceTitle: { color: "#172536", fontSize: 20, fontWeight: "800", textAlign: "center" },
-  lowPriceDescription: { color: "#627184", fontSize: 14, lineHeight: 20, textAlign: "center", marginTop: 10 },
-  lowPriceValues: { alignSelf: "stretch", backgroundColor: "#FFF4F4", borderRadius: 12, padding: 12, gap: 5, marginTop: 16 },
-  lowPriceValue: { color: "#A52D38", fontSize: 14, fontWeight: "700", textAlign: "center" },
-  lowPriceActions: { flexDirection: "row", gap: 10, alignSelf: "stretch", marginTop: 22 },
-  lowPriceAction: { flex: 1, minHeight: 48, paddingHorizontal: 6, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  lowPriceOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  lowPriceScrim: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(23, 37, 54, 0.42)",
+  },
+  lowPriceCard: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    padding: 24,
+    alignItems: "center",
+    shadowColor: "#263A52",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  lowPriceTitle: {
+    color: "#172536",
+    fontSize: 20,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  lowPriceDescription: {
+    color: "#627184",
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 10,
+  },
+  lowPriceValues: {
+    alignSelf: "stretch",
+    backgroundColor: "#FFF4F4",
+    borderRadius: 12,
+    padding: 12,
+    gap: 5,
+    marginTop: 16,
+  },
+  lowPriceValue: {
+    color: "#A52D38",
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  lowPriceActions: {
+    flexDirection: "row",
+    gap: 10,
+    alignSelf: "stretch",
+    marginTop: 22,
+  },
+  lowPriceAction: {
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   lowPriceCancel: { backgroundColor: "#1677D2" },
   lowPriceConfirm: { backgroundColor: "#D33B45" },
-  lowPriceActionText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", textAlign: "center" },
+  lowPriceActionText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   modalContent: {
     flexGrow: 1,
     paddingHorizontal: 20,

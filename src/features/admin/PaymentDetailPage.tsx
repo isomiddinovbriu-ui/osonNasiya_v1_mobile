@@ -2,22 +2,22 @@ import { BlurTargetView, BlurView } from "expo-blur";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BackHandler,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+    BackHandler,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, apiRequest, getAuthSession, type User } from "./api";
 import {
-  formatContractDate,
-  formatDate,
-  formatMoney,
-  validPaymentMonth,
-  type Customer,
-  type CustomerPayment,
+    formatContractDate,
+    formatDate,
+    formatMoney,
+    validPaymentMonth,
+    type Customer,
+    type CustomerPayment,
 } from "./customers";
 import LoadingMark from "./LoadingMark";
 import { formatMoneyWithUnits } from "./money";
@@ -45,9 +45,9 @@ type AuditResponse = {
 
 const methods: Record<string, string> = {
   cash: "Naqd",
-  transfer: "O‘tkazma",
+  transfer: "O'tkazma",
   card: "Bank kartasi",
-  payment_app: "To‘lov ilovasi",
+  payment_app: "To'lov ilovasi",
 };
 const monthNames = [
   "Yanvar",
@@ -241,7 +241,7 @@ function AuditMethodState({
           <Pressable
             onPress={() => onOpenCard(fullCard)}
             accessibilityRole="button"
-            accessibilityLabel={`Oxiri ${details.last4} bo‘lgan kartani to‘liq ko‘rish`}
+            accessibilityLabel={`Oxiri ${details.last4} bo'lgan kartani to'liq ko'rish`}
             style={styles.cardLinkButton}
           >
             <Text style={[valueStyle, styles.cardLink]}>
@@ -290,7 +290,7 @@ function AuditChanges({
           methodFields.has(change.key.split(".").at(-1) || ""),
         ) && (
           <View style={styles.change}>
-            <Text style={styles.changeLabel}>To‘lov usuli va rekvizitlar</Text>
+            <Text style={styles.changeLabel}>To'lov usuli va rekvizitlar</Text>
             <AuditMethodState
               label="Oldin"
               snapshot={entry.before}
@@ -316,7 +316,7 @@ function AuditChanges({
   }
   return (
     <Text style={styles.muted}>
-      To‘lov ma’lumotlarida ko‘rsatiladigan o‘zgarish yo‘q.
+      To'lov ma'lumotlarida ko'rsatiladigan o'zgarish yo'q.
     </Text>
   );
 }
@@ -364,7 +364,7 @@ export default function PaymentDetailPage() {
         !Number.isSafeInteger(Number(mijoz_id)) ||
         !paymentId
       ) {
-        setError("To‘lov manzili noto‘g‘ri.");
+        setError("To'lov manzili noto'g'ri.");
         setLoading(false);
         loadingRef.current = false;
         return;
@@ -393,7 +393,7 @@ export default function PaymentDetailPage() {
         const selected = customerResult.customer.payments.find(
           (item) => item.paymentId === paymentId || item.id === paymentId,
         );
-        if (!selected) throw new Error("To‘lov topilmadi.");
+        if (!selected) throw new Error("To'lov topilmadi.");
         setCustomer(customerResult.customer);
         setPayment(selected);
         const names = Object.fromEntries(
@@ -459,7 +459,7 @@ export default function PaymentDetailPage() {
           router.replace("/");
         } else
           setError(
-            cause instanceof Error ? cause.message : "To‘lov yuklanmadi.",
+            cause instanceof Error ? cause.message : "To'lov yuklanmadi.",
           );
       } finally {
         setLoading(false);
@@ -511,7 +511,7 @@ export default function PaymentDetailPage() {
             accessibilityRole="button"
             style={styles.back}
           >
-            <Text style={styles.link}>‹ To‘lovlarga qaytish</Text>
+            <Text style={styles.link}>‹ To'lovlarga qaytish</Text>
           </Pressable>
         </View>
         <ScrollView
@@ -529,7 +529,7 @@ export default function PaymentDetailPage() {
             />
           }
         >
-          <Text style={styles.title}>To‘lov tafsilotlari</Text>
+          <Text style={styles.title}>To'lov tafsilotlari</Text>
           {customer && (
             <Text style={styles.subtitle}>
               {customer.name} · Mijoz #{customer.mijoz_id}
@@ -575,7 +575,7 @@ export default function PaymentDetailPage() {
                 </View>
                 {payment.remainingBalanceAfter != null && (
                   <Row
-                    label="To‘lovdan keyin qolgan qarz"
+                    label="To'lovdan keyin qolgan qarz"
                     value={formatMoney(payment.remainingBalanceAfter)}
                   />
                 )}
@@ -583,8 +583,8 @@ export default function PaymentDetailPage() {
                   label="Turi"
                   value={
                     payment.type === "initial"
-                      ? "Boshlang‘ich"
-                      : "Keyingi to‘lov"
+                      ? "Boshlang'ich"
+                      : "Keyingi to'lov"
                   }
                 />
                 <Row
@@ -598,7 +598,7 @@ export default function PaymentDetailPage() {
                       <Pressable
                         onPress={() => setSelectedCard(paymentFullCard)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Oxiri ${payment.cardLast4} bo‘lgan kartani to‘liq ko‘rish`}
+                        accessibilityLabel={`Oxiri ${payment.cardLast4} bo'lgan kartani to'liq ko'rish`}
                         style={styles.rowCardButton}
                       >
                         <Text style={styles.rowCardValue}>
@@ -622,7 +622,7 @@ export default function PaymentDetailPage() {
                   <Row
                     label={
                       payment.allocationMode === "selected_month"
-                        ? "Tanlangan boshlang‘ich oy"
+                        ? "Tanlangan boshlang'ich oy"
                         : "Avval belgilangan oy"
                     }
                     value={formatPaymentMonth(payment.forMonth)}
@@ -630,7 +630,7 @@ export default function PaymentDetailPage() {
                 )}
                 {!!paymentCreatedAt && (
                   <Row
-                    label="To‘lov yaratilgan sana"
+                    label="To'lov yaratilgan sana"
                     value={formatDate(paymentCreatedAt)}
                   />
                 )}
@@ -676,7 +676,7 @@ export default function PaymentDetailPage() {
                       value={formatMoney(customer.totalPrice)}
                     />
                     <Row
-                      label="Boshlang‘ich to‘lov"
+                      label="Boshlang'ich to'lov"
                       value={formatMoney(customer.downPayment)}
                     />
                     <Row
@@ -685,13 +685,13 @@ export default function PaymentDetailPage() {
                     />
                     {customer.paymentDay != null && (
                       <Row
-                        label="Har oylik to‘lov kuni"
+                        label="Har oylik to'lov kuni"
                         value={`${customer.paymentDay}-kun`}
                       />
                     )}
                     {!!customer.firstPaymentDate && (
                       <Row
-                        label="Birinchi to‘lov muddati"
+                        label="Birinchi to'lov muddati"
                         value={formatContractDate(customer.firstPaymentDate)}
                       />
                     )}
@@ -702,7 +702,7 @@ export default function PaymentDetailPage() {
                       />
                     )}
                     <Row
-                      label="Jami to‘langan"
+                      label="Jami to'langan"
                       value={formatMoney(customer.totalPaid)}
                     />
                     <Row
@@ -732,8 +732,8 @@ export default function PaymentDetailPage() {
                   ) : edits.length === 0 ? (
                     <View style={styles.card}>
                       <Text style={styles.muted}>
-                        Bu to‘lov uchun tahrir yozuvi topilmadi. Eski
-                        o‘zgarishlar auditga yozilmagan bo‘lishi mumkin.
+                        Bu to'lov uchun tahrir yozuvi topilmadi. Eski
+                        o'zgarishlar auditga yozilmagan bo'lishi mumkin.
                       </Text>
                     </View>
                   ) : (
@@ -742,18 +742,18 @@ export default function PaymentDetailPage() {
                         key={`${entry.id || entry.createdAt}-${index}`}
                         style={styles.card}
                       >
-                        <Text style={styles.editTitle}>To‘lov tahrirlandi</Text>
+                        <Text style={styles.editTitle}>To'lov tahrirlandi</Text>
                         <Text style={styles.editMeta}>
                           {formatDate(entry.createdAt)}
                         </Text>
                         <Row
-                          label="O‘zgartirgan xodim"
+                          label="O'zgartirgan xodim"
                           value={
                             userNames[entry.actorId] ||
                             (/^[a-f\d]{24}$/i.test(entry.actorName)
                               ? "Xodim nomi topilmadi"
                               : entry.actorName) ||
-                            "Noma’lum"
+                            "Noma'lum"
                           }
                         />
                         <AuditChanges

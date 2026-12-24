@@ -80,7 +80,7 @@ function CatalogPicker({
             path,
             options: [],
             error:
-              cause instanceof Error ? cause.message : "Ro‘yxat yuklanmadi.",
+              cause instanceof Error ? cause.message : "Ro'yxat yuklanmadi.",
           });
       }
     })();
@@ -265,7 +265,7 @@ export default function SellerSales({
     <View style={styles.container}>
       <Text style={styles.title}>Mening savdolarim</Text>
       <Text style={styles.hint}>
-        Sana bo‘yicha savdolar va shartnoma summalari
+        Sana bo'yicha savdolar va shartnoma summalari
       </Text>
       <Pressable
         style={styles.filterToggle}
@@ -322,7 +322,7 @@ export default function SellerSales({
             {(
               [
                 { period: "date", label: "Boshqa sana" },
-                { period: "range", label: "Sana oralig‘i" },
+                { period: "range", label: "Sana oralig'i" },
               ] as const
             ).map((item) => {
               const selected =
@@ -378,7 +378,7 @@ export default function SellerSales({
           )}
           {invalidRange && (
             <Text style={styles.error} accessibilityRole="alert">
-              Boshlanish sanasi tugash sanasidan keyin bo‘lmasligi kerak.
+              Boshlanish sanasi tugash sanasidan keyin bo'lmasligi kerak.
             </Text>
           )}
           <CatalogPicker
@@ -432,7 +432,7 @@ export default function SellerSales({
           </Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.label}>Filtr bo‘yicha jami</Text>
+          <Text style={styles.label}>Filtr bo'yicha jami</Text>
           <Text style={styles.count}>
             {data ? `${data.meta.total} ta` : "—"}
           </Text>
@@ -444,12 +444,12 @@ export default function SellerSales({
               {formatMoneyWithUnits(data.meta.soldAmount, true)}
             </Text>
           )}
-          <Text style={styles.hint}>Barcha sahifalar bo‘yicha</Text>
+          <Text style={styles.hint}>Barcha sahifalar bo'yicha</Text>
         </View>
       </View>
       <View style={styles.summary}>
         <View style={[styles.stat, { backgroundColor: "#E8F5EE" }]}>
-          <Text style={styles.label}>Bugungi boshlang‘ich to‘lovlar</Text>
+          <Text style={styles.label}>Bugungi boshlang'ich to'lovlar</Text>
           <Text style={styles.amount}>
             {data ? formatMoney(data.meta.todayDownPaymentAmount) : "—"}
           </Text>
@@ -462,7 +462,7 @@ export default function SellerSales({
         </View>
         <View style={[styles.stat, { backgroundColor: "#FFF3E3" }]}>
           <Text style={styles.label}>
-            Filtr bo‘yicha boshlang‘ich to‘lovlar
+            Filtr bo'yicha boshlang'ich to'lovlar
           </Text>
           <Text style={styles.amount}>
             {data ? formatMoney(data.meta.downPaymentAmount) : "—"}
@@ -472,11 +472,11 @@ export default function SellerSales({
               {formatMoneyWithUnits(data.meta.downPaymentAmount, true)}
             </Text>
           )}
-          <Text style={styles.hint}>Barcha sahifalar bo‘yicha</Text>
+          <Text style={styles.hint}>Barcha sahifalar bo'yicha</Text>
         </View>
       </View>
       <Text style={styles.hint}>
-        Savdo summasi — shartnomalar jami. Boshlang‘ich to‘lov — savdo
+        Savdo summasi — shartnomalar jami. Boshlang'ich to'lov — savdo
         yaratilgan paytdagi summa.
       </Text>
       {loading && !invalidRange && (
@@ -503,10 +503,10 @@ export default function SellerSales({
         style={styles.listButton}
         onPress={() => router.push("/my-sales")}
         accessibilityRole="button"
-        accessibilityLabel="Mijozlar ro‘yxatini ochish"
+        accessibilityLabel="Mijozlar ro'yxatini ochish"
       >
         <Text style={styles.listButtonText}>
-          O‘zimning Mijozlarim ro‘yxatini ko‘rish ›
+          O'zimning Mijozlarim ro'yxatini ko'rish ›
         </Text>
       </Pressable>
     </View>

@@ -17,7 +17,8 @@ let generation = 0;
 let refreshPromise: Promise<string | null> | null = null;
 
 async function sessionRequest(path: string, refreshToken: string | null) {
-  if (!API_URL) throw new Error("API manzili sozlanmagan. .env faylini tekshiring.");
+  if (!API_URL)
+    throw new Error("API manzili sozlanmagan. .env faylini tekshiring.");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
@@ -25,15 +26,16 @@ async function sessionRequest(path: string, refreshToken: string | null) {
       method: "POST",
       credentials: Platform.OS === "web" ? "include" : "omit",
       headers: { "Content-Type": "application/json" },
-      body: Platform.OS === "web" ? undefined : JSON.stringify({ refreshToken }),
+      body:
+        Platform.OS === "web" ? undefined : JSON.stringify({ refreshToken }),
       signal: controller.signal,
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("Server javob bermadi. Qayta urinib ko‘ring.");
+      throw new Error("Server javob bermadi. Qayta urinib ko'ring.");
     }
     if (error instanceof TypeError) {
-      throw new Error("Serverga ulanib bo‘lmadi. Internetni tekshiring.");
+      throw new Error("Serverga ulanib bo'lmadi. Internetni tekshiring.");
     }
     throw error;
   } finally {
@@ -60,7 +62,7 @@ export async function getStoredToken() {
 export async function setStoredSession(tokens: SessionTokens) {
   const accessToken = tokens.accessToken || tokens.token;
   if (!accessToken || (Platform.OS !== "web" && !tokens.refreshToken)) {
-    throw new Error("Sessiya tokenlari to‘liq kelmadi.");
+    throw new Error("Sessiya tokenlari to'liq kelmadi.");
   }
   generation += 1;
   if (Platform.OS !== "web") {
@@ -108,7 +110,7 @@ export function refreshStoredSession(): Promise<string | null> {
       if (generation === currentGeneration) await deleteStoredToken();
       return null;
     }
-    if (!response.ok) throw new Error("Sessiyani yangilab bo‘lmadi.");
+    if (!response.ok) throw new Error("Sessiyani yangilab bo'lmadi.");
     const tokens = (await response.json()) as SessionTokens;
     if (generation !== currentGeneration) return null;
     await setStoredSession(tokens);
@@ -121,13 +123,17 @@ export function refreshStoredSession(): Promise<string | null> {
 
 export async function logoutStoredSession() {
   if (refreshPromise) {
-    try { await refreshPromise; } catch { /* Local sign out still proceeds. */ }
+    try {
+      await refreshPromise;
+    } catch {
+      /* Local sign out still proceeds. */
+    }
   }
   const refreshToken = await getRefreshToken();
   try {
     if (Platform.OS === "web" || refreshToken) {
       const response = await sessionRequest("/auth/logout", refreshToken);
-      if (!response.ok) throw new Error("Serverdagi sessiyani yopib bo‘lmadi.");
+      if (!response.ok) throw new Error("Serverdagi sessiyani yopib bo'lmadi.");
     }
   } finally {
     await deleteStoredToken();

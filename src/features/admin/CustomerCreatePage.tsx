@@ -1,9 +1,14 @@
-import { getAuthSession, ApiError, apiRequest } from "./api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   BackHandler,
   Keyboard,
@@ -16,17 +21,22 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { ApiError, apiRequest, getAuthSession } from "./api";
+import { assignmentChoices, type AssignmentChoice } from "./assignments";
+import AssignmentSelection from "./AssignmentSelection";
 import { type Customer, type PaymentMethod } from "./customers";
 import FullScreenLoading from "./FullScreenLoading";
-import AssignmentSelection from "./AssignmentSelection";
-import { assignmentChoices, type AssignmentChoice } from "./assignments";
 import LoadingMark from "./LoadingMark";
-import { PullRefreshControl } from "./PullRefresh";
 import LocationPicker from "./LocationPicker";
 import { formatMoneyDigits, formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
 import PaymentMethodFields from "./PaymentMethodFields";
-import { paymentDetailsError, paymentExtraFields, usePaymentOptions } from "./paymentOptions";
+import {
+  paymentDetailsError,
+  paymentExtraFields,
+  usePaymentOptions,
+} from "./paymentOptions";
+import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
 import useGroupProducts from "./useGroupProducts";
 
@@ -86,7 +96,7 @@ type Draft = {
   description: string;
 };
 const stepTitles = [
-  "Mijoz ma’lumotlari",
+  "Mijoz ma'lumotlari",
   "Mahsulotni tanlash",
   "Hudud va joylashuv",
   "Nasiya shartlari",
@@ -186,7 +196,9 @@ export default function CustomerCreatePage() {
   const [paymentFieldError, setPaymentFieldError] = useState("");
   const [termMonths, setTermMonths] = useState("12");
   const [paymentDay, setPaymentDay] = useState("");
-  const [assignmentOptions, setAssignmentOptions] = useState<AssignmentChoice[] | null>(null);
+  const [assignmentOptions, setAssignmentOptions] = useState<
+    AssignmentChoice[] | null
+  >(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [paymentDayPickerOpen, setPaymentDayPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
@@ -258,7 +270,7 @@ export default function CustomerCreatePage() {
           setLookupError(
             cause instanceof Error
               ? cause.message
-              : "Ma’lumotlarni yuklab bo'lmadi.",
+              : "Ma'lumotlarni yuklab bo'lmadi.",
           );
         }
       } finally {
@@ -308,19 +320,28 @@ export default function CustomerCreatePage() {
   }, [handleSessionExpired, loadData]);
 
   const isProductSearchActive = Boolean(productSearch.trim());
-  const groupProductState = useGroupProducts<Product>(token, groupId, products, handleSessionExpired);
+  const groupProductState = useGroupProducts<Product>(
+    token,
+    groupId,
+    products,
+    handleSessionExpired,
+  );
   const groupProducts = groupProductState.products;
   const visibleProducts = isProductSearchActive
     ? (productResults ?? [])
     : (groupId ? groupProducts : products).slice(0, 3);
-  const selectedGroup = categories.find(item => item.id === groupId);
-  const visibleGroups = categories.filter(item => item.name.toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase()));
+  const selectedGroup = categories.find((item) => item.id === groupId);
+  const visibleGroups = categories.filter((item) =>
+    item.name
+      .toLocaleLowerCase()
+      .includes(groupSearch.trim().toLocaleLowerCase()),
+  );
   const displayedProducts =
     selectedProduct && !productListOpen ? [selectedProduct] : visibleProducts;
   const visibleRegions = regionSearch.trim() ? (regionResults ?? []) : regions;
-  const displayedRegions =
-    visibleRegions.slice(0, 5);
-  const initialPayment = downPayment.trim() === "" ? 0 : parseMoney(downPayment);
+  const displayedRegions = visibleRegions.slice(0, 5);
+  const initialPayment =
+    downPayment.trim() === "" ? 0 : parseMoney(downPayment);
   const priceAmount = parseMoney(totalPrice);
   const minimumSellingPrice = selectedProduct?.minSellingPrice ?? null;
   const priceTone = !totalPrice.trim()
@@ -401,10 +422,16 @@ export default function CustomerCreatePage() {
   }, [draftKey, initialCoordinates]);
 
   useEffect(() => {
-    if (!draftReady || loadingData || lookupError || !restoredProductId.current) return;
-    const current = products.find(item => item.id === restoredProductId.current);
+    if (!draftReady || loadingData || lookupError || !restoredProductId.current)
+      return;
+    const current = products.find(
+      (item) => item.id === restoredProductId.current,
+    );
     restoredProductId.current = null;
-    if (current && categories.some(group => group.id === current.categoryId)) {
+    if (
+      current &&
+      categories.some((group) => group.id === current.categoryId)
+    ) {
       setSelectedProduct(current);
       setProductId(current.id);
       setGroupId(current.categoryId);
@@ -414,8 +441,8 @@ export default function CustomerCreatePage() {
       setGroupId(null);
       setGroupListOpen(true);
       setProductListOpen(true);
-      setFurthestStep(currentStep => Math.min(currentStep, 1));
-      setStep(currentStep => Math.min(currentStep, 1));
+      setFurthestStep((currentStep) => Math.min(currentStep, 1));
+      setStep((currentStep) => Math.min(currentStep, 1));
     }
   }, [draftReady, loadingData, lookupError, products, categories]);
 
@@ -605,10 +632,13 @@ export default function CustomerCreatePage() {
 
   useEffect(() => {
     if (!paymentDayPickerOpen) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setPaymentDayPickerOpen(false);
-      return true;
-    });
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setPaymentDayPickerOpen(false);
+        return true;
+      },
+    );
     return () => subscription.remove();
   }, [paymentDayPickerOpen]);
 
@@ -657,20 +687,30 @@ export default function CustomerCreatePage() {
         setFocusRequest(null);
         return;
       }
-      if (focusRequest.target === "paymentMethod" || focusRequest.target === "paymentDay") Keyboard.dismiss();
+      if (
+        focusRequest.target === "paymentMethod" ||
+        focusRequest.target === "paymentDay"
+      )
+        Keyboard.dismiss();
       else (target as TextInput).focus();
       if (focusRequest.target === "paymentDay") setPaymentDayPickerOpen(true);
-      scrollTimer = setTimeout(() => {
-        target.measureInWindow((_x, targetY) => {
-          viewportRef.current?.measureInWindow((_scrollX, scrollY) => {
-            scrollRef.current?.scrollTo({
-              y: Math.max(0, scrollOffsetRef.current + targetY - scrollY - 70),
-              animated: true,
+      scrollTimer = setTimeout(
+        () => {
+          target.measureInWindow((_x, targetY) => {
+            viewportRef.current?.measureInWindow((_scrollX, scrollY) => {
+              scrollRef.current?.scrollTo({
+                y: Math.max(
+                  0,
+                  scrollOffsetRef.current + targetY - scrollY - 70,
+                ),
+                animated: true,
+              });
             });
           });
-        });
-        setFocusRequest(null);
-      }, focusRequest.target === "paymentMethod" ? 150 : 180);
+          setFocusRequest(null);
+        },
+        focusRequest.target === "paymentMethod" ? 150 : 180,
+      );
     }, 50);
     return () => {
       clearTimeout(focusTimer);
@@ -689,13 +729,19 @@ export default function CustomerCreatePage() {
         !validPhone(phoneNumber.trim()) ||
         (addPhoneNumber.trim() && !validPhone(addPhoneNumber.trim()))
       ) {
-        showFieldError("Telefon raqamlarini to'liq kiriting (9 ta raqam).", !validPhone(phoneNumber.trim()) ? "phone" : "extraPhone");
+        showFieldError(
+          "Telefon raqamlarini to'liq kiriting (9 ta raqam).",
+          !validPhone(phoneNumber.trim()) ? "phone" : "extraPhone",
+        );
         return;
       }
     }
     if (
       step === 1 &&
-      (!productId || !selectedProduct || !groupId || selectedProduct.categoryId !== groupId)
+      (!productId ||
+        !selectedProduct ||
+        !groupId ||
+        selectedProduct.categoryId !== groupId)
     ) {
       showFieldError("Mahsulotni tanlang.", "product");
       return;
@@ -741,7 +787,11 @@ export default function CustomerCreatePage() {
       (category) => category.id === item.categoryId,
     );
     if (!group) {
-      showFieldError("Mahsulot guruhi topilmadi. Ma’lumotlarni qayta yuklang.", "product", 1);
+      showFieldError(
+        "Mahsulot guruhi topilmadi. Ma'lumotlarni qayta yuklang.",
+        "product",
+        1,
+      );
       return;
     }
     Keyboard.dismiss();
@@ -778,7 +828,11 @@ export default function CustomerCreatePage() {
       return;
     }
     if (!validPhone(mainPhone) || (extraPhone && !validPhone(extraPhone))) {
-      showFieldError("Telefon raqamlarini to'liq kiriting (9 ta raqam).", !validPhone(mainPhone) ? "phone" : "extraPhone", 0);
+      showFieldError(
+        "Telefon raqamlarini to'liq kiriting (9 ta raqam).",
+        !validPhone(mainPhone) ? "phone" : "extraPhone",
+        0,
+      );
       return;
     }
     if (address.trim().length > 500) {
@@ -786,7 +840,12 @@ export default function CustomerCreatePage() {
       setStep(0);
       return;
     }
-    if (!groupId || !productId || !selectedProduct || selectedProduct.categoryId !== groupId) {
+    if (
+      !groupId ||
+      !productId ||
+      !selectedProduct ||
+      selectedProduct.categoryId !== groupId
+    ) {
       showFieldError("Mahsulotni tanlang.", "product", 1);
       return;
     }
@@ -795,11 +854,19 @@ export default function CustomerCreatePage() {
       return;
     }
     if (latitude === null || longitude === null) {
-      showFieldError("Joylashuv koordinatalarini to'g'ri kiriting.", latitude === null ? "lat" : "long", 2);
+      showFieldError(
+        "Joylashuv koordinatalarini to'g'ri kiriting.",
+        latitude === null ? "lat" : "long",
+        2,
+      );
       return;
     }
     if (price === null || price <= 0) {
-      showFieldError("Umumiy sotuv narxini musbat butun so'mda kiriting.", "price", 3);
+      showFieldError(
+        "Umumiy sotuv narxini musbat butun so'mda kiriting.",
+        "price",
+        3,
+      );
       return;
     }
     if (
@@ -808,20 +875,26 @@ export default function CustomerCreatePage() {
     ) {
       showFieldError(
         `Sotuv narxi ${formatPrice(selectedProduct.minSellingPrice)} dan kam bo'lmasligi kerak.`,
-        "price", 3,
+        "price",
+        3,
       );
       return;
     }
     if (advance === null || advance > price) {
       showFieldError(
         "Boshlang'ich to'lov 0 dan sotuv narxigacha bo'lishi kerak.",
-        "advance", 3,
+        "advance",
+        3,
       );
       return;
     }
     if (advance > 0) {
       const detailsError = paymentDetailsError(
-        paymentMethod, cardNumber, provider, providerName, paymentOptions.options,
+        paymentMethod,
+        cardNumber,
+        provider,
+        providerName,
+        paymentOptions.options,
       );
       if (detailsError) {
         setPaymentFieldError(detailsError);
@@ -830,11 +903,19 @@ export default function CustomerCreatePage() {
       }
     }
     if (months === null || months < 1 || months > 120) {
-      showFieldError("Nasiya muddatini 1–120 oy oralig'ida kiriting.", "months", 3);
+      showFieldError(
+        "Nasiya muddatini 1–120 oy oralig'ida kiriting.",
+        "months",
+        3,
+      );
       return;
     }
     if (!/^\d{1,2}$/.test(paymentDay.trim()) || day < 1 || day > 31) {
-      showFieldError("To‘lov kunini 1–31 oralig‘ida kiriting.", "paymentDay", 3);
+      showFieldError(
+        "To'lov kunini 1–31 oralig'ida kiriting.",
+        "paymentDay",
+        3,
+      );
       return;
     }
     if (description.length > 1000) {
@@ -867,9 +948,19 @@ export default function CustomerCreatePage() {
             long: longitude,
             totalPrice: price,
             downPayment: advance,
-            ...(advance > 0 && selectedAssignmentId ? { assignmentId: selectedAssignmentId } : {}),
+            ...(advance > 0 && selectedAssignmentId
+              ? { assignmentId: selectedAssignmentId }
+              : {}),
             ...(advance > 0 && paymentMethod
-              ? { paymentMethod, ...paymentExtraFields(paymentMethod, cardNumber, provider, providerName) }
+              ? {
+                  paymentMethod,
+                  ...paymentExtraFields(
+                    paymentMethod,
+                    cardNumber,
+                    provider,
+                    providerName,
+                  ),
+                }
               : {}),
             termMonths: months,
             paymentDay: day,
@@ -884,7 +975,8 @@ export default function CustomerCreatePage() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401)
         await handleSessionExpired();
-      else if (assignmentChoices(cause)) setAssignmentOptions(assignmentChoices(cause));
+      else if (assignmentChoices(cause))
+        setAssignmentOptions(assignmentChoices(cause));
       else
         setFormError(
           cause instanceof Error ? cause.message : "Mijoz yaratilmadi.",
@@ -938,7 +1030,15 @@ export default function CustomerCreatePage() {
 
   return (
     <View ref={viewportRef} style={styles.screen}>
-      <AssignmentSelection choices={assignmentOptions} onClose={() => setAssignmentOptions(null)} onSelect={(value) => { setSelectedAssignmentId(value); setAssignmentOptions(null); setFormError("Reja tanlandi. Mijoz yaratishni qayta tasdiqlang."); }} />
+      <AssignmentSelection
+        choices={assignmentOptions}
+        onClose={() => setAssignmentOptions(null)}
+        onSelect={(value) => {
+          setSelectedAssignmentId(value);
+          setAssignmentOptions(null);
+          setFormError("Reja tanlandi. Mijoz yaratishni qayta tasdiqlang.");
+        }}
+      />
       <BlurTargetView ref={regionBlurTargetRef} style={styles.screen}>
         <FullScreenLoading active={saving} message="Mijoz yaratilmoqda...">
           <KeyboardAvoidingView
@@ -947,7 +1047,18 @@ export default function CustomerCreatePage() {
           >
             <ScrollView
               ref={scrollRef}
-              refreshControl={<PullRefreshControl refreshing={loadingData || paymentOptions.loading} onRefresh={() => { if (token && !saving) void Promise.all([loadData(token), paymentOptions.reload()]); }} />}
+              refreshControl={
+                <PullRefreshControl
+                  refreshing={loadingData || paymentOptions.loading}
+                  onRefresh={() => {
+                    if (token && !saving)
+                      void Promise.all([
+                        loadData(token),
+                        paymentOptions.reload(),
+                      ]);
+                  }}
+                />
+              }
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               onScroll={(event) => {
@@ -975,7 +1086,7 @@ export default function CustomerCreatePage() {
               {(checking || loadingData) && (
                 <View style={styles.loader}>
                   <LoadingMark size={78} />
-                  <Text style={styles.hint}>Ma’lumotlar yuklanmoqda...</Text>
+                  <Text style={styles.hint}>Ma'lumotlar yuklanmoqda...</Text>
                 </View>
               )}
               {!!lookupError && (
@@ -1002,7 +1113,7 @@ export default function CustomerCreatePage() {
                       })
                     }
                     accessibilityRole="button"
-                    accessibilityLabel={`${created.name} mijozining ma’lumotlarini ko'rish`}
+                    accessibilityLabel={`${created.name} mijozining ma'lumotlarini ko'rish`}
                     style={({ pressed }) => [
                       styles.createdCustomerLink,
                       pressed && styles.createdCustomerLinkPressed,
@@ -1016,7 +1127,7 @@ export default function CustomerCreatePage() {
                       Umumiy narx: {formatPrice(created.totalPrice)}
                     </Text>
                     <Text style={styles.summary}>
-                      To‘langan: {formatPrice(created.totalPaid)}
+                      To'langan: {formatPrice(created.totalPaid)}
                     </Text>
                     <Text style={styles.summary}>
                       Qolgan qarz: {formatPrice(created.remainingBalance)}
@@ -1025,7 +1136,7 @@ export default function CustomerCreatePage() {
                       Mijoz raqami: {created.mijoz_id}
                     </Text>
                     <Text style={styles.createdCustomerOpen}>
-                      Mijoz ma’lumotlarini ko‘rish →
+                      Mijoz ma'lumotlarini ko'rish →
                     </Text>
                   </Pressable>
                   <Action title="Yana mijoz qo'shish" onPress={resetForm} />
@@ -1088,7 +1199,7 @@ export default function CustomerCreatePage() {
                     </View>
                     {step === 0 && (
                       <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Mijoz ma’lumotlari</Text>
+                        <Text style={styles.cardTitle}>Mijoz ma'lumotlari</Text>
                         <Field
                           label="Ism *"
                           inputRef={nameRef}
@@ -1136,30 +1247,79 @@ export default function CustomerCreatePage() {
                           placeholder="Mahsulot nomi yoki UD-kodi"
                           maxLength={100}
                         />
-                        <Text style={styles.hint}>Guruhni bilmasangiz ham, mahsulot nomi bilan qidiring.</Text>
-                        {!isProductSearchActive && (groupListOpen ? <>
-                          <Field label="Guruh bo‘yicha tanlash" value={groupSearch} onChangeText={setGroupSearch} placeholder="Guruh nomini qidiring" maxLength={100} />
-                          <View style={styles.list}>{visibleGroups.slice(0, 5).map(group => <Option key={group.id} title={group.name} selected={groupId === group.id} onPress={() => {
-                            if (groupId !== group.id) {
-                              setGroupId(group.id);
-                              setProductId(null);
-                              setSelectedProduct(null);
-                              setTotalPrice("");
-                              setProductSearch("");
-                              setProductResults(null);
-                              setProductSearchError("");
-                              setProductSearching(false);
-                              setProductListOpen(true);
-                              setFurthestStep(current => Math.min(current, 1));
-                            }
-                            setGroupListOpen(false);
-                            setGroupSearch("");
-                            setFormError("");
-                          }} />)}</View>
-                          {visibleGroups.length === 0 && <Text style={styles.hint}>Guruh topilmadi.</Text>}
-                        </> : <Action title={`Guruh: ${selectedGroup?.name ?? "Qayta tanlang"}  ›`} onPress={() => setGroupListOpen(true)} secondary />)}
-                        {!isProductSearchActive && groupProductState.loading && <Text style={styles.hint}>Mahsulotlar yuklanmoqda...</Text>}
-                        {!isProductSearchActive && !!groupProductState.error && <><Text style={styles.error}>{groupProductState.error}</Text><Action title="Mahsulotlarni qayta yuklash" onPress={groupProductState.reload} secondary /></>}
+                        <Text style={styles.hint}>
+                          Guruhni bilmasangiz ham, mahsulot nomi bilan qidiring.
+                        </Text>
+                        {!isProductSearchActive &&
+                          (groupListOpen ? (
+                            <>
+                              <Field
+                                label="Guruh bo'yicha tanlash"
+                                value={groupSearch}
+                                onChangeText={setGroupSearch}
+                                placeholder="Guruh nomini qidiring"
+                                maxLength={100}
+                              />
+                              <View style={styles.list}>
+                                {visibleGroups.slice(0, 5).map((group) => (
+                                  <Option
+                                    key={group.id}
+                                    title={group.name}
+                                    selected={groupId === group.id}
+                                    onPress={() => {
+                                      if (groupId !== group.id) {
+                                        setGroupId(group.id);
+                                        setProductId(null);
+                                        setSelectedProduct(null);
+                                        setTotalPrice("");
+                                        setProductSearch("");
+                                        setProductResults(null);
+                                        setProductSearchError("");
+                                        setProductSearching(false);
+                                        setProductListOpen(true);
+                                        setFurthestStep((current) =>
+                                          Math.min(current, 1),
+                                        );
+                                      }
+                                      setGroupListOpen(false);
+                                      setGroupSearch("");
+                                      setFormError("");
+                                    }}
+                                  />
+                                ))}
+                              </View>
+                              {visibleGroups.length === 0 && (
+                                <Text style={styles.hint}>
+                                  Guruh topilmadi.
+                                </Text>
+                              )}
+                            </>
+                          ) : (
+                            <Action
+                              title={`Guruh: ${selectedGroup?.name ?? "Qayta tanlang"}  ›`}
+                              onPress={() => setGroupListOpen(true)}
+                              secondary
+                            />
+                          ))}
+                        {!isProductSearchActive &&
+                          groupProductState.loading && (
+                            <Text style={styles.hint}>
+                              Mahsulotlar yuklanmoqda...
+                            </Text>
+                          )}
+                        {!isProductSearchActive &&
+                          !!groupProductState.error && (
+                            <>
+                              <Text style={styles.error}>
+                                {groupProductState.error}
+                              </Text>
+                              <Action
+                                title="Mahsulotlarni qayta yuklash"
+                                onPress={groupProductState.reload}
+                                secondary
+                              />
+                            </>
+                          )}
                         {productListOpen && productSearching && (
                           <Text style={styles.hint}>Qidirilmoqda...</Text>
                         )}
@@ -1195,13 +1355,15 @@ export default function CustomerCreatePage() {
                           !isProductSearchActive &&
                           (groupId ? groupProducts : products).length > 3 && (
                             <Text style={styles.hint}>
-                              Boshqa mahsulotlarni ko‘rish uchun qidiruvdan
+                              Boshqa mahsulotlarni ko'rish uchun qidiruvdan
                               foydalaning.
                             </Text>
                           )}
                         {productListOpen &&
                           visibleProducts.length === 0 &&
-                          (isProductSearchActive || (!groupProductState.loading && !groupProductState.error)) &&
+                          (isProductSearchActive ||
+                            (!groupProductState.loading &&
+                              !groupProductState.error)) &&
                           !productSearching && (
                             <Text style={styles.hint}>Mahsulot topilmadi.</Text>
                           )}
@@ -1232,7 +1394,11 @@ export default function CustomerCreatePage() {
                             accessibilityRole="button"
                             accessibilityLabel="Yangi hudud yaratish"
                           >
-                            <SymbolView name={{ ios: "plus", android: "add", web: "add" }} tintColor="#1677D2" size={17} />
+                            <SymbolView
+                              name={{ ios: "plus", android: "add", web: "add" }}
+                              tintColor="#1677D2"
+                              size={17}
+                            />
                             <Text style={styles.addRegionText}>Yangi</Text>
                           </Pressable>
                         </View>
@@ -1240,18 +1406,60 @@ export default function CustomerCreatePage() {
                         {!regionListOpen ? (
                           <Pressable
                             onPress={() => setRegionListOpen(true)}
-                            style={[styles.selectedRegionCard, !selectedRegion && styles.unselectedRegionCard]}
+                            style={[
+                              styles.selectedRegionCard,
+                              !selectedRegion && styles.unselectedRegionCard,
+                            ]}
                             accessibilityRole="button"
-                            accessibilityLabel={selectedRegion ? `Tanlangan hudud: ${selectedRegion.name}. O‘zgartirish` : "Hududni tanlash va qidirish"}
+                            accessibilityLabel={
+                              selectedRegion
+                                ? `Tanlangan hudud: ${selectedRegion.name}. O'zgartirish`
+                                : "Hududni tanlash va qidirish"
+                            }
                           >
-                            <View style={styles.selectedRegionIcon}><SymbolView name={{ ios: "mappin.and.ellipse", android: "location_on", web: "location_on" }} tintColor="#188064" size={23} /></View>
-                            <View style={styles.regionResultCopy}><Text style={styles.selectedRegionLabel}>{selectedRegion ? "Tanlangan hudud" : "Hudud tanlanmagan"}</Text><Text style={styles.selectedRegionName}>{selectedRegion?.name ?? "Hududni tanlang"}</Text></View>
-                            <SymbolView name={{ ios: "chevron.down", android: "expand_more", web: "expand_more" }} tintColor="#188064" size={21} />
+                            <View style={styles.selectedRegionIcon}>
+                              <SymbolView
+                                name={{
+                                  ios: "mappin.and.ellipse",
+                                  android: "location_on",
+                                  web: "location_on",
+                                }}
+                                tintColor="#188064"
+                                size={23}
+                              />
+                            </View>
+                            <View style={styles.regionResultCopy}>
+                              <Text style={styles.selectedRegionLabel}>
+                                {selectedRegion
+                                  ? "Tanlangan hudud"
+                                  : "Hudud tanlanmagan"}
+                              </Text>
+                              <Text style={styles.selectedRegionName}>
+                                {selectedRegion?.name ?? "Hududni tanlang"}
+                              </Text>
+                            </View>
+                            <SymbolView
+                              name={{
+                                ios: "chevron.down",
+                                android: "expand_more",
+                                web: "expand_more",
+                              }}
+                              tintColor="#188064"
+                              size={21}
+                            />
                           </Pressable>
                         ) : (
                           <View style={styles.regionPicker}>
                             <View style={styles.regionSearchBox}>
-                              <SymbolView name={{ ios: "magnifyingglass", android: "search", web: "search" }} size={20} tintColor="#8B99AA" />
+                              <SymbolView
+                                name={{
+                                  ios: "magnifyingglass",
+                                  android: "search",
+                                  web: "search",
+                                }}
+                                size={20}
+                                tintColor="#8B99AA"
+                              />
                               <TextInput
                                 ref={regionRef}
                                 autoFocus
@@ -1282,41 +1490,147 @@ export default function CustomerCreatePage() {
                                 style={styles.closeRegionSearch}
                                 accessibilityRole="button"
                                 accessibilityLabel="Hudud tanlashni yopish"
-                              ><SymbolView name={{ ios: "xmark", android: "close", web: "close" }} size={19} tintColor="#627184" /></Pressable>
-                            </View>
-                            <View style={styles.regionResultsHeader}><Text style={styles.regionResultsHint} accessibilityLiveRegion="polite">{regionSearching ? "Hududlar qidirilmoqda…" : regionSearch.trim() ? `${visibleRegions.length} ta natija` : "Mavjud hududlar"}</Text></View>
-                            {!!regionSearchError && <Text style={styles.regionPickerError} accessibilityRole="alert">{regionSearchError}</Text>}
-                            {!regionSearching && displayedRegions.map((item) => (
-                              <Pressable
-                                key={item.id}
-                                style={({ pressed }) => [styles.regionResult, regionId === item.id && styles.regionResultSelected, pressed && styles.regionResultPressed]}
-                                accessibilityRole="radio"
-                                accessibilityState={{ selected: regionId === item.id }}
-                                accessibilityLabel={item.name}
-                                onPress={() => {
-                                  Keyboard.dismiss();
-                                  setRegionId(item.id);
-                                  setSelectedRegion(item);
-                                  setRegionSearch("");
-                                  setRegionResults(null);
-                                  setRegionSearching(false);
-                                  setRegionSearchError("");
-                                  setRegionListOpen(false);
-                                  setFormError("");
-                                }}
                               >
-                                <SymbolView name={{ ios: "mappin", android: "location_on", web: "location_on" }} size={19} tintColor={regionId === item.id ? "#188064" : "#8B99AA"} />
-                                <Text style={[styles.regionResultName, regionId === item.id && styles.regionResultNameSelected]}>{item.name}</Text>
-                                <SymbolView name={regionId === item.id ? { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" } : { ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={19} tintColor={regionId === item.id ? "#188064" : "#ABB6C4"} />
+                                <SymbolView
+                                  name={{
+                                    ios: "xmark",
+                                    android: "close",
+                                    web: "close",
+                                  }}
+                                  size={19}
+                                  tintColor="#627184"
+                                />
                               </Pressable>
-                            ))}
-                            {!regionSearching && !regionSearchError && visibleRegions.length === 0 && <View style={styles.regionEmpty}><Text style={styles.regionEmptyTitle}>Hudud topilmadi</Text><Text style={styles.regionResultsHint}>Boshqa nom kiriting yoki yangi hudud yarating.</Text><Pressable onPress={() => { setNewRegionName(regionSearch.trim()); setRegionError(""); setRegionFormOpen(true); }} style={styles.regionEmptyAdd} accessibilityRole="button"><Text style={styles.addRegionText}>+ Yangi hudud yaratish</Text></Pressable></View>}
-                            {!regionSearching && visibleRegions.length > 5 && <Text style={styles.regionMoreHint}>Yana {visibleRegions.length - 5} ta hudud bor. Nomini yozib qidiring.</Text>}
+                            </View>
+                            <View style={styles.regionResultsHeader}>
+                              <Text
+                                style={styles.regionResultsHint}
+                                accessibilityLiveRegion="polite"
+                              >
+                                {regionSearching
+                                  ? "Hududlar qidirilmoqda…"
+                                  : regionSearch.trim()
+                                    ? `${visibleRegions.length} ta natija`
+                                    : "Mavjud hududlar"}
+                              </Text>
+                            </View>
+                            {!!regionSearchError && (
+                              <Text
+                                style={styles.regionPickerError}
+                                accessibilityRole="alert"
+                              >
+                                {regionSearchError}
+                              </Text>
+                            )}
+                            {!regionSearching &&
+                              displayedRegions.map((item) => (
+                                <Pressable
+                                  key={item.id}
+                                  style={({ pressed }) => [
+                                    styles.regionResult,
+                                    regionId === item.id &&
+                                      styles.regionResultSelected,
+                                    pressed && styles.regionResultPressed,
+                                  ]}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{
+                                    selected: regionId === item.id,
+                                  }}
+                                  accessibilityLabel={item.name}
+                                  onPress={() => {
+                                    Keyboard.dismiss();
+                                    setRegionId(item.id);
+                                    setSelectedRegion(item);
+                                    setRegionSearch("");
+                                    setRegionResults(null);
+                                    setRegionSearching(false);
+                                    setRegionSearchError("");
+                                    setRegionListOpen(false);
+                                    setFormError("");
+                                  }}
+                                >
+                                  <SymbolView
+                                    name={{
+                                      ios: "mappin",
+                                      android: "location_on",
+                                      web: "location_on",
+                                    }}
+                                    size={19}
+                                    tintColor={
+                                      regionId === item.id
+                                        ? "#188064"
+                                        : "#8B99AA"
+                                    }
+                                  />
+                                  <Text
+                                    style={[
+                                      styles.regionResultName,
+                                      regionId === item.id &&
+                                        styles.regionResultNameSelected,
+                                    ]}
+                                  >
+                                    {item.name}
+                                  </Text>
+                                  <SymbolView
+                                    name={
+                                      regionId === item.id
+                                        ? {
+                                            ios: "checkmark.circle.fill",
+                                            android: "check_circle",
+                                            web: "check_circle",
+                                          }
+                                        : {
+                                            ios: "chevron.right",
+                                            android: "chevron_right",
+                                            web: "chevron_right",
+                                          }
+                                    }
+                                    size={19}
+                                    tintColor={
+                                      regionId === item.id
+                                        ? "#188064"
+                                        : "#ABB6C4"
+                                    }
+                                  />
+                                </Pressable>
+                              ))}
+                            {!regionSearching &&
+                              !regionSearchError &&
+                              visibleRegions.length === 0 && (
+                                <View style={styles.regionEmpty}>
+                                  <Text style={styles.regionEmptyTitle}>
+                                    Hudud topilmadi
+                                  </Text>
+                                  <Text style={styles.regionResultsHint}>
+                                    Boshqa nom kiriting yoki yangi hudud
+                                    yarating.
+                                  </Text>
+                                  <Pressable
+                                    onPress={() => {
+                                      setNewRegionName(regionSearch.trim());
+                                      setRegionError("");
+                                      setRegionFormOpen(true);
+                                    }}
+                                    style={styles.regionEmptyAdd}
+                                    accessibilityRole="button"
+                                  >
+                                    <Text style={styles.addRegionText}>
+                                      + Yangi hudud yaratish
+                                    </Text>
+                                  </Pressable>
+                                </View>
+                              )}
+                            {!regionSearching && visibleRegions.length > 5 && (
+                              <Text style={styles.regionMoreHint}>
+                                Yana {visibleRegions.length - 5} ta hudud bor.
+                                Nomini yozib qidiring.
+                              </Text>
+                            )}
                           </View>
                         )}
                         <Text style={styles.label}>Mijoz manzili *</Text>
                         <Text style={styles.hint}>
-                          Xaritadan manzilni tanlang. Koordinatalarni qo‘lda
+                          Xaritadan manzilni tanlang. Koordinatalarni qo'lda
                           kiritish ham mumkin.
                         </Text>
                         <Action
@@ -1364,13 +1678,15 @@ export default function CustomerCreatePage() {
                             </Text>
                             {selectedProduct.minSellingPrice !== null && (
                               <Text style={styles.minimumPriceWords}>
-                                {formatMoneyWithUnits(selectedProduct.minSellingPrice)}
+                                {formatMoneyWithUnits(
+                                  selectedProduct.minSellingPrice,
+                                )}
                               </Text>
                             )}
                           </View>
                         )}
                         <Text style={styles.label}>
-                          Umumiy sotuv narxi (so‘m) *
+                          Umumiy sotuv narxi (so'm) *
                         </Text>
                         <MoneyInput
                           value={totalPrice}
@@ -1380,7 +1696,7 @@ export default function CustomerCreatePage() {
                           tone={priceTone}
                         />
                         <Text style={styles.label}>
-                          Boshlang‘ich to‘lov (so‘m)
+                          Boshlang'ich to'lov (so'm)
                         </Text>
                         <MoneyInput
                           value={downPayment}
@@ -1401,31 +1717,62 @@ export default function CustomerCreatePage() {
                         />
                         {initialPayment !== null && initialPayment > 0 && (
                           <>
-                            <Text style={styles.label}>To‘lov usuli *</Text>
-                            <View ref={paymentMethodRef} style={paymentFieldError ? styles.paymentOptionsError : undefined}>
+                            <Text style={styles.label}>To'lov usuli *</Text>
+                            <View
+                              ref={paymentMethodRef}
+                              style={
+                                paymentFieldError
+                                  ? styles.paymentOptionsError
+                                  : undefined
+                              }
+                            >
                               {paymentOptions.options ? (
                                 <PaymentMethodFields
                                   options={paymentOptions.options}
                                   method={paymentMethod}
-                                  onMethodChange={(value) => { setPaymentMethod(value); setFormError(""); setPaymentFieldError(""); }}
+                                  onMethodChange={(value) => {
+                                    setPaymentMethod(value);
+                                    setFormError("");
+                                    setPaymentFieldError("");
+                                  }}
                                   cardNumber={cardNumber}
-                                  onCardNumberChange={(value) => { setCardNumber(value); setFormError(""); setPaymentFieldError(""); }}
+                                  onCardNumberChange={(value) => {
+                                    setCardNumber(value);
+                                    setFormError("");
+                                    setPaymentFieldError("");
+                                  }}
                                   provider={provider}
-                                  onProviderChange={(value) => { setProvider(value); setFormError(""); setPaymentFieldError(""); }}
+                                  onProviderChange={(value) => {
+                                    setProvider(value);
+                                    setFormError("");
+                                    setPaymentFieldError("");
+                                  }}
                                   providerName={providerName}
-                                  onProviderNameChange={(value) => { setProviderName(value); setFormError(""); setPaymentFieldError(""); }}
+                                  onProviderNameChange={(value) => {
+                                    setProviderName(value);
+                                    setFormError("");
+                                    setPaymentFieldError("");
+                                  }}
                                   disabled={saving}
                                 />
                               ) : (
-                                <Pressable onPress={() => void paymentOptions.reload()} accessibilityRole="button">
+                                <Pressable
+                                  onPress={() => void paymentOptions.reload()}
+                                  accessibilityRole="button"
+                                >
                                   <Text style={styles.link}>
-                                    {paymentOptions.loading ? "To‘lov usullari yuklanmoqda..." : `${paymentOptions.error || "To‘lov usullari topilmadi."} Qayta yuklash`}
+                                    {paymentOptions.loading
+                                      ? "To'lov usullari yuklanmoqda..."
+                                      : `${paymentOptions.error || "To'lov usullari topilmadi."} Qayta yuklash`}
                                   </Text>
                                 </Pressable>
                               )}
                             </View>
                             {!!paymentFieldError && (
-                              <Text style={styles.error} accessibilityRole="alert">
+                              <Text
+                                style={styles.error}
+                                accessibilityRole="alert"
+                              >
                                 {paymentFieldError}
                               </Text>
                             )}
@@ -1463,32 +1810,55 @@ export default function CustomerCreatePage() {
                             : "kiritilmagan"}
                         </Text>
                         <View ref={paymentDayRef}>
-                          <Text style={styles.label}>Har oylik to‘lov kuni *</Text>
+                          <Text style={styles.label}>
+                            Har oylik to'lov kuni *
+                          </Text>
                           <Pressable
-                            style={[styles.paymentDayField, paymentDayPickerOpen && styles.paymentDayFieldOpen]}
+                            style={[
+                              styles.paymentDayField,
+                              paymentDayPickerOpen &&
+                                styles.paymentDayFieldOpen,
+                            ]}
                             onPress={() => {
                               Keyboard.dismiss();
                               setPaymentDayPickerOpen((open) => !open);
                               setFormError("");
                             }}
                             accessibilityRole="button"
-                            accessibilityLabel={paymentDay ? `Har oylik to‘lov kuni: ${paymentDay}` : "Har oylik to‘lov kunini tanlash"}
-                            accessibilityState={{ expanded: paymentDayPickerOpen }}
+                            accessibilityLabel={
+                              paymentDay
+                                ? `Har oylik to'lov kuni: ${paymentDay}`
+                                : "Har oylik to'lov kunini tanlash"
+                            }
+                            accessibilityState={{
+                              expanded: paymentDayPickerOpen,
+                            }}
                           >
-                            <Text style={[styles.paymentDayValue, !paymentDay && styles.paymentDayPlaceholder]}>
-                              {paymentDay ? `${paymentDay}-kun` : "Kunni tanlang"}
+                            <Text
+                              style={[
+                                styles.paymentDayValue,
+                                !paymentDay && styles.paymentDayPlaceholder,
+                              ]}
+                            >
+                              {paymentDay
+                                ? `${paymentDay}-kun`
+                                : "Kunni tanlang"}
                             </Text>
-                            <Text style={styles.paymentDayChevron}>{paymentDayPickerOpen ? "⌃" : "⌄"}</Text>
+                            <Text style={styles.paymentDayChevron}>
+                              {paymentDayPickerOpen ? "⌃" : "⌄"}
+                            </Text>
                           </Pressable>
                         </View>
                         {monthlyPayment !== null && (
                           <View style={styles.monthlyPreview}>
                             <Text style={styles.monthlyAmount}>
                               Oyiga taxminan {formatMoneyDigits(monthlyPayment)}{" "}
-                              so‘mdan
+                              so'mdan
                             </Text>
                             <View style={styles.monthlyWordsBox}>
-                              <Text style={styles.monthlyWordsLabel}>Yozuvda</Text>
+                              <Text style={styles.monthlyWordsLabel}>
+                                Yozuvda
+                              </Text>
                               <Text style={styles.monthlyWords}>
                                 {formatMoneyWithUnits(monthlyPayment)}
                               </Text>
@@ -1562,15 +1932,24 @@ export default function CustomerCreatePage() {
             style={styles.regionModalBackdrop}
             onPress={() => setPaymentDayPickerOpen(false)}
             accessibilityRole="button"
-            accessibilityLabel="To‘lov kunini tanlashni yopish"
+            accessibilityLabel="To'lov kunini tanlashni yopish"
           />
           <View style={[styles.regionModalCard, styles.paymentDayModalCard]}>
             <View style={styles.paymentDayModalHeader}>
               <View style={styles.paymentDayModalHeading}>
-                <Text style={styles.regionModalTitle}>To‘lov kunini tanlang</Text>
-                <Text style={styles.regionModalHint}>Har oyning qaysi kuni to‘lanadi?</Text>
+                <Text style={styles.regionModalTitle}>
+                  To'lov kunini tanlang
+                </Text>
+                <Text style={styles.regionModalHint}>
+                  Har oyning qaysi kuni to'lanadi?
+                </Text>
               </View>
-              <Pressable style={styles.paymentDayClose} onPress={() => setPaymentDayPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Yopish">
+              <Pressable
+                style={styles.paymentDayClose}
+                onPress={() => setPaymentDayPickerOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Yopish"
+              >
                 <Text style={styles.paymentDayCloseText}>×</Text>
               </Pressable>
             </View>
@@ -1579,12 +1958,18 @@ export default function CustomerCreatePage() {
                 <View key={row} style={styles.paymentDayRow}>
                   {Array.from({ length: 7 }, (_, column) => {
                     const day = row * 7 + column + 1;
-                    if (day > 31) return <View key={column} style={styles.paymentDaySpacer} />;
+                    if (day > 31)
+                      return (
+                        <View key={column} style={styles.paymentDaySpacer} />
+                      );
                     const selected = paymentDay === String(day);
                     return (
                       <Pressable
                         key={day}
-                        style={[styles.paymentDayCell, selected && styles.paymentDayCellSelected]}
+                        style={[
+                          styles.paymentDayCell,
+                          selected && styles.paymentDayCellSelected,
+                        ]}
                         onPress={() => {
                           setPaymentDay(String(day));
                           setPaymentDayPickerOpen(false);
@@ -1594,14 +1979,23 @@ export default function CustomerCreatePage() {
                         accessibilityLabel={`${day}-kun`}
                         accessibilityState={{ selected }}
                       >
-                        <Text style={[styles.paymentDayCellText, selected && styles.paymentDayCellTextSelected]}>{day}</Text>
+                        <Text
+                          style={[
+                            styles.paymentDayCellText,
+                            selected && styles.paymentDayCellTextSelected,
+                          ]}
+                        >
+                          {day}
+                        </Text>
                       </Pressable>
                     );
                   })}
                 </View>
               ))}
             </View>
-            <Text style={styles.paymentDayHint}>31-kun tanlansa, qisqa oylarda oyning oxirgi kuni olinadi.</Text>
+            <Text style={styles.paymentDayHint}>
+              31-kun tanlansa, qisqa oylarda oyning oxirgi kuni olinadi.
+            </Text>
           </View>
         </View>
       )}
@@ -1949,28 +2343,110 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   addRegionText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
-  regionPicker: { borderWidth: 1, borderColor: "#DDE5EE", borderRadius: 14, overflow: "hidden", backgroundColor: "#FFFFFF", marginBottom: 6 },
-  regionSearchBox: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 13, paddingRight: 4, backgroundColor: "#F7F9FC", borderBottomWidth: 1, borderBottomColor: "#E5EBF2" },
-  regionSearchInput: { flex: 1, minWidth: 0, color: "#172536", fontSize: 15, paddingVertical: 13 },
-  closeRegionSearch: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  regionPicker: {
+    borderWidth: 1,
+    borderColor: "#DDE5EE",
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: "#FFFFFF",
+    marginBottom: 6,
+  },
+  regionSearchBox: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingLeft: 13,
+    paddingRight: 4,
+    backgroundColor: "#F7F9FC",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5EBF2",
+  },
+  regionSearchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: "#172536",
+    fontSize: 15,
+    paddingVertical: 13,
+  },
+  closeRegionSearch: {
+    width: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   regionResultsHeader: { paddingHorizontal: 14, paddingVertical: 10 },
   regionResultsHint: { color: "#7C899B", fontSize: 12, lineHeight: 18 },
-  regionPickerError: { color: "#C3333D", fontSize: 13, lineHeight: 20, paddingHorizontal: 14, paddingBottom: 12 },
-  regionResult: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#EDF1F5" },
+  regionPickerError: {
+    color: "#C3333D",
+    fontSize: 13,
+    lineHeight: 20,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  regionResult: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#EDF1F5",
+  },
   regionResultSelected: { backgroundColor: "#ECF8F1" },
   regionResultPressed: { opacity: 0.65 },
-  regionResultName: { flex: 1, color: "#34445A", fontSize: 15, lineHeight: 22, fontWeight: "600" },
+  regionResultName: {
+    flex: 1,
+    color: "#34445A",
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "600",
+  },
   regionResultNameSelected: { color: "#188064" },
   regionResultCopy: { flex: 1, minWidth: 0, gap: 4 },
-  selectedRegionCard: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 14, borderRadius: 14, backgroundColor: "#ECF8F1", borderWidth: 1, borderColor: "#C7E8D6", marginBottom: 6 },
+  selectedRegionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 76,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: "#ECF8F1",
+    borderWidth: 1,
+    borderColor: "#C7E8D6",
+    marginBottom: 6,
+  },
   unselectedRegionCard: { backgroundColor: "#F7F9FC", borderColor: "#DDE5EE" },
-  selectedRegionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#D9F1E4", alignItems: "center", justifyContent: "center" },
+  selectedRegionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#D9F1E4",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   selectedRegionLabel: { color: "#50816A", fontSize: 12, fontWeight: "600" },
-  selectedRegionName: { color: "#176B4A", fontSize: 16, lineHeight: 23, fontWeight: "700" },
+  selectedRegionName: {
+    color: "#176B4A",
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: "700",
+  },
   regionEmpty: { paddingHorizontal: 14, paddingVertical: 18, gap: 8 },
   regionEmptyTitle: { color: "#34445A", fontSize: 14, fontWeight: "700" },
-  regionEmptyAdd: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  regionMoreHint: { color: "#7C899B", fontSize: 12, lineHeight: 18, padding: 14, backgroundColor: "#F7F9FC" },
+  regionEmptyAdd: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
+  regionMoreHint: {
+    color: "#7C899B",
+    fontSize: 12,
+    lineHeight: 18,
+    padding: 14,
+    backgroundColor: "#F7F9FC",
+  },
   progress: { flexDirection: "row", gap: 6, marginBottom: 18 },
   progressSegment: {
     flex: 1,
@@ -2017,18 +2493,42 @@ const styles = StyleSheet.create({
   paymentDayPlaceholder: { color: "#8A97A6", fontWeight: "400" },
   paymentDayChevron: { color: "#1677D2", fontSize: 22, fontWeight: "700" },
   paymentDayModalCard: { maxWidth: 360, gap: 16 },
-  paymentDayModalHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  paymentDayModalHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
   paymentDayModalHeading: { flex: 1 },
-  paymentDayClose: { width: 40, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 20, backgroundColor: "#F3F6FA" },
+  paymentDayClose: {
+    width: 40,
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 20,
+    backgroundColor: "#F3F6FA",
+  },
   paymentDayCloseText: { color: "#53647A", fontSize: 26, lineHeight: 30 },
   paymentDayCalendar: { gap: 7 },
   paymentDayRow: { flexDirection: "row", gap: 6 },
-  paymentDayCell: { flex: 1, minWidth: 0, minHeight: 42, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: "#F3F6FA" },
+  paymentDayCell: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 9,
+    backgroundColor: "#F3F6FA",
+  },
   paymentDaySpacer: { flex: 1, minWidth: 0 },
   paymentDayCellSelected: { backgroundColor: "#1677D2" },
   paymentDayCellText: { color: "#34445A", fontSize: 15, fontWeight: "600" },
   paymentDayCellTextSelected: { color: "#FFFFFF" },
-  paymentDayHint: { color: "#718198", fontSize: 12, lineHeight: 17, marginTop: 6 },
+  paymentDayHint: {
+    color: "#718198",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 6,
+  },
   monthlyPreview: {
     backgroundColor: "#EAF4FF",
     borderRadius: 16,
@@ -2037,8 +2537,22 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 12,
   },
-  monthlyAmount: { color: "#172536", fontSize: 16, lineHeight: 24, fontWeight: "800" },
-  monthlyWordsBox: { backgroundColor: "#FFFFFF", borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, marginTop: 11, borderWidth: 1, borderColor: "#DCEAF9", gap: 4 },
+  monthlyAmount: {
+    color: "#172536",
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: "800",
+  },
+  monthlyWordsBox: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 11,
+    borderWidth: 1,
+    borderColor: "#DCEAF9",
+    gap: 4,
+  },
   monthlyWordsLabel: { color: "#7C899B", fontSize: 11, fontWeight: "600" },
   monthlyWords: {
     color: "#245884",

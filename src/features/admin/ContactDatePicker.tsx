@@ -72,10 +72,6 @@ export default function ContactDatePicker({ label, value, onChange, showQuickOpt
   }
 
   return <>
-    <Pressable style={styles.field} onPress={show} accessibilityRole="button" accessibilityLabel={`${label}: ${value ? readableDate(value) : "sana tanlanmagan"}`}>
-      <Text style={[styles.fieldText, !value && styles.placeholder]}>{value ? readableDate(value) : "Sanani tanlang"}</Text>
-      <Text style={styles.calendarAction} accessible={false}>Tanlash ›</Text>
-    </Pressable>
     {showQuickOptions && <View style={styles.quickSection}>
       <Text style={styles.quickTitle}>Tez tanlash</Text>
       <View style={styles.quickRow}>{quickOptions.map((option) => {
@@ -87,6 +83,10 @@ export default function ContactDatePicker({ label, value, onChange, showQuickOpt
         </Pressable>;
       })}</View>
     </View>}
+    <Pressable style={styles.field} onPress={show} accessibilityRole="button" accessibilityLabel={`${label}: ${value ? readableDate(value) : "sana tanlanmagan"}`}>
+      <Text style={[styles.fieldText, !value && styles.placeholder]}>{value ? readableDate(value) : "Sanani tanlang"}</Text>
+      <Text style={styles.calendarAction} accessible={false}>Tanlash ›</Text>
+    </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Kalendarni yopish" />

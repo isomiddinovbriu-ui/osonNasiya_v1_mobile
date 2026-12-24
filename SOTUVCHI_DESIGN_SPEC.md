@@ -34,7 +34,7 @@ MVP uchun bitta savdoda bitta mahsulot. Keyinroq bir shartnomada bir nechta mahs
 
 Pastki menyu: `Bosh sahifa`, `Oluvchilar`, `Savdolar`, `Profil`.
 
-`Yangi savdo` tugmasi bosh sahifada va oluvchi tafsilotida bor. Savdo oqimida yuqorida `1. Oluvchi → 2. Mahsulot → 3. Shartlar → 4. Tekshirish` progress belgisi turadi. Orqaga qaytilganda kiritilgan ma’lumot saqlanadi; oqimdan butunlay chiqishda `Qoralamani saqlash / Chiqish / Davom etish` dialogi chiqadi.
+`Yangi savdo` tugmasi bosh sahifada va oluvchi tafsilotida bor. Savdo oqimida yuqorida `1. Oluvchi → 2. Mahsulot → 3. Shartlar → 4. Tekshirish` progress belgisi turadi. Orqaga qaytilganda kiritilgan ma'lumot saqlanadi; oqimdan butunlay chiqishda `Qoralamani saqlash / Chiqish / Davom etish` dialogi chiqadi.
 
 ## 5. Ekranlar va barcha harakatlar
 
@@ -44,7 +44,7 @@ Elementlar: logotip, `Telefon raqam` yoki admin bergan login maydoni, `Parol`, `
 
 - `Kirish`: bo'sh/nomuvofiq maydonlarni tekshiradi; to'g'ri bo'lsa S02 ga o'tadi. Jarayonda spinner, tugma vaqtincha faol emas.
 - `Parolni ko'rsat`: parolni ko'rinadigan/yashirin holatga almashtiradi.
-- Noto'g'ri ma’lumot: `Login yoki parol noto'g'ri` xabari; kiritilgan login saqlanadi.
+- Noto'g'ri ma'lumot: `Login yoki parol noto'g'ri` xabari; kiritilgan login saqlanadi.
 - Internet yo'q: `Internetga ulaning va qayta urinib ko'ring` + `Qayta urinish`.
 - Parolni tiklash admin orqali bo'lsa, `Parolni unutdingizmi? Admin bilan bog'laning` matni; ishlamaydigan reset tugmasi chizilmaydi.
 
@@ -66,13 +66,13 @@ Elementlar: qidiruv, `+ Yangi oluvchi`, oluvchi kartalari (nomi, turi, telefon, 
 - Qidiruv nom/telefon bo'yicha filtrlaydi; bo'sh natija: `Oluvchi topilmadi` va `Yangi oluvchi qo'shish`.
 - Kartani bosish → S05.
 - `+ Yangi oluvchi` → S04.
-- Ro'yxat yuklanmasa: `Qayta urinish`; eski keshlangan natija bo'lsa `Ma’lumot eskirgan bo'lishi mumkin` belgisi.
+- Ro'yxat yuklanmasa: `Qayta urinish`; eski keshlangan natija bo'lsa `Ma'lumot eskirgan bo'lishi mumkin` belgisi.
 
 ### S04 — Yangi oluvchi / tahrirlash
 
 Maydonlar: `Turi` (tashkilot/shaxs), `Nomi` (tashkilotning rasmiy nomi yoki shaxs F.I.Sh.), `Telefon`, `Qo'shimcha telefon` (ixtiyoriy), `Viloyat`, `Tuman`, `Manzil`, `Lokatsiya` (xaritadan tanlash), `Izoh` (ixtiyoriy).
 
-- `Tashkilot / Shaxs`: forma yorliqlarini moslaydi; tashkilotda mas’ul shaxs ism/familiyasi ixtiyoriy maydon.
+- `Tashkilot / Shaxs`: forma yorliqlarini moslaydi; tashkilotda mas'ul shaxs ism/familiyasi ixtiyoriy maydon.
 - `Lokatsiyani tanlash` → S04a. Tanlangach koordinata va manzil preview ko'rinadi.
 - `Saqlash`: majburiy maydonlarni tekshiradi; telefon noto'g'ri bo'lsa ko'rsatadi; shu telefon/nom bilan mumkin bo'lgan dublikat topilsa `Mavjud oluvchini ko'rish / Baribir yaratish` dialogi.
 - Muvaffaqiyatdan so'ng oldingi kontekstga qaytadi: ro'yxatdan kelgan bo'lsa S05, yangi savdo oqimidan kelgan bo'lsa yangi oluvchi avtomatik tanlanadi.
@@ -88,7 +88,7 @@ Elementlar: xarita, markaziy pin, qidiruv yoki `Joriy joylashuv`, aniqlangan man
 
 ### S05 — Oluvchi tafsiloti
 
-Elementlar: to'liq ma’lumot, xaritada nuqta preview, `Yangi savdo`, `Tahrirlash`, shu oluvchiga bog'liq sotuvchiga ko'rinadigan savdolar.
+Elementlar: to'liq ma'lumot, xaritada nuqta preview, `Yangi savdo`, `Tahrirlash`, shu oluvchiga bog'liq sotuvchiga ko'rinadigan savdolar.
 
 - `Yangi savdo` → S07; oluvchi oldindan tanlangan.
 - `Tahrirlash` → S04.
@@ -132,14 +132,14 @@ Elementlar: progress `4/4`, oluvchi, mahsulot, tavsiya etilgan va kelishilgan na
 - `Tahrirlash` tegishli bosqichga qaytaradi; qaytgach jadval qayta hisoblanadi.
 - `Shartnomani ko'rish` → S10; hali yakuniy hujjat emas, `Loyiha` belgisi.
 - `Savdoni tasdiqlash` avval yakuniy dialogni chiqaradi: `Ushbu savdo va shartnoma yaratiladi. Olingan bosh to'lovni alohida qayd eting. Davom etasizmi?`; `Bekor qilish / Ha, yaratish`.
-- Tasdiq serverda yagona operatsiya bo'ladi: savdo, kelishilgan bosh to'lov, jadval va shartnoma ma’lumoti birgalikda saqlanadi. Ikki marta bosish ikki savdo yaratmasligi kerak.
-- Server narxi yoki mahsulot holati o'zgargan bo'lsa, `Ma’lumot yangilangan` xabari bilan hisobni qayta ko'rib chiqishga qaytaradi.
+- Tasdiq serverda yagona operatsiya bo'ladi: savdo, kelishilgan bosh to'lov, jadval va shartnoma ma'lumoti birgalikda saqlanadi. Ikki marta bosish ikki savdo yaratmasligi kerak.
+- Server narxi yoki mahsulot holati o'zgargan bo'lsa, `Ma'lumot yangilangan` xabari bilan hisobni qayta ko'rib chiqishga qaytaradi.
 
 ### S10 — Shartnoma preview
 
 Elementlar: PDF preview, `Loyiha` yoki `Yakuniy` belgisi, `Yopish`; yakuniy shartnomada `Ulashish`, `Yuklab olish`.
 
-- Loyiha preview’ida yakuniy shartnoma raqami berilmaydi va `Loyiha` suv belgisi bo'ladi.
+- Loyiha preview'ida yakuniy shartnoma raqami berilmaydi va `Loyiha` suv belgisi bo'ladi.
 - Yakuniy hujjat imzolangan deb avtomatik belgilanmaydi. Qog'ozga chiqarish/qo'l qo'yish jarayoni alohida tasdiqlanishi kerak.
 - PDF ochilmasa `Qayta urinish`; savdo yakunlangan bo'lsa, PDF xatosi savdoni qayta yaratmaydi.
 
@@ -188,7 +188,7 @@ Elementlar: xodim ismi, telefon/login, rol `Sotuvchi`, `Til`, `Yordam`, `Chiqish
 
 ### S16 — To'lov kiritish
 
-Elementlar: shartnoma va oluvchi qisqa ma’lumoti, hozirgi qoldiq, `Summa`, `Usul` (`Naqd` / `Karta o'tkazmasi`), `Qabul qilingan sana-vaqt`, `Izoh` (ixtiyoriy), karta uchun `Tranzaksiya raqami` va `Chek rasmi` (mavjud bo'lsa), `To'lovni qayd etish`.
+Elementlar: shartnoma va oluvchi qisqa ma'lumoti, hozirgi qoldiq, `Summa`, `Usul` (`Naqd` / `Karta o'tkazmasi`), `Qabul qilingan sana-vaqt`, `Izoh` (ixtiyoriy), karta uchun `Tranzaksiya raqami` va `Chek rasmi` (mavjud bo'lsa), `To'lovni qayd etish`.
 
 - `Qabul qiluvchi` tizimga kirgan xodimdan olinadi va o'zgartirilmaydi: kim pulni olsa, o'sha o'z hisobidan kiritadi.
 - `Summa` musbat bo'lishi kerak; qarzdan ortiq to'lovga ruxsat va uning qaytarish qoidasi alohida biznes qarori sifatida belgilanadi.
@@ -196,7 +196,7 @@ Elementlar: shartnoma va oluvchi qisqa ma’lumoti, hozirgi qoldiq, `Summa`, `Us
 - `To'lovni qayd etish` ikki marta bosilganda ikki tushum yaratmaydi. Muvaffaqiyatdan so'ng summa, usul, vaqt va yozuv holati ko'rsatiladi; `Savdoga qaytish` → S13.
 - Avvalgi to'lovni tahrirlash/o'chirish tugmasi yo'q. Xatoni tuzatish admin ko'radigan alohida bekor qilish amali va sabab bilan bajariladi.
 
-## 6. Hisoblash va ma’lumot qoidalari
+## 6. Hisoblash va ma'lumot qoidalari
 
 - `Kelishilgan yakuniy narx ≥ admin belgilagan minimal narx`.
 - `Moliyalashtirilgan qoldiq = kelishilgan yakuniy narx − bosh to'lov`.
@@ -209,7 +209,7 @@ Elementlar: shartnoma va oluvchi qisqa ma’lumoti, hozirgi qoldiq, `Summa`, `Us
 
 ## 7. Bo'sh, xato va tarmoq holatlari
 
-- Har bir ro'yxat uchun skeleton yuklanish, bo'sh holat, xato + qayta urinish va normal holat frame’i chiziladi.
+- Har bir ro'yxat uchun skeleton yuklanish, bo'sh holat, xato + qayta urinish va normal holat frame'i chiziladi.
 - Internet yo'q paytda yangi savdoni yakunlash taqiqlanadi; qoralama saqlash mumkin bo'lsa, uning faqat lokal ekanligi aniq yoziladi.
 - Serverdan kelgan validation xatosi tegishli maydon ostida; umumiy xato esa yuqorida qisqa bannerda.
 - 401/sessiya tugashi → `Sessiya tugadi, qayta kiring`; qoralama yo'qolmasligi kerak.
@@ -223,7 +223,7 @@ Elementlar: shartnoma va oluvchi qisqa ma’lumoti, hozirgi qoldiq, `Summa`, `Us
 3. Tavsiya etilgan narxdan past, ammo minimumdan yuqori narxda savdo.
 4. Minimumdan past narx xatosi va qayta tuzatish.
 5. Qoralamani saqlab, keyin davom ettirish.
-6. Shartnoma preview’i, tasdiqlash va yakuniy PDF’ni ulashish.
+6. Shartnoma preview'i, tasdiqlash va yakuniy PDF'ni ulashish.
 7. Internet uzilishi, sessiya tugashi va PDF xatosidan tiklanish.
 8. Sotuvchi olgan bosh to'lovni va keyingi to'lovni S16 orqali qayd etish.
 

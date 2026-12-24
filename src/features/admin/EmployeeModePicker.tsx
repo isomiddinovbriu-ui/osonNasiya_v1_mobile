@@ -28,8 +28,8 @@ const modes = [
   },
   {
     mode: "yiguvchi",
-    title: "Yig‘uvchi",
-    description: "To‘lovlarni yig‘ish va kunlik rejalar",
+    title: "Yig'uvchi",
+    description: "To'lovlarni yig'ish va kunlik rejalar",
     color: "#188064",
     background: "#E3F5EE",
     icon: { ios: "creditcard.fill", android: "payments", web: "payments" },
@@ -131,7 +131,7 @@ export default function EmployeeModePicker({
         <Text style={styles.greeting}>Salom, {name}</Text>
         <Text style={styles.title}>Ish rolini tanlang</Text>
         <Text style={styles.subtitle}>
-          Qaysi vazifada ishlamoqchisiz? Tanlangan rolning bo‘limlari va
+          Qaysi vazifada ishlamoqchisiz? Tanlangan rolning bo'limlari va
           imkoniyatlari ochiladi.
         </Text>
         <View style={styles.cards}>
@@ -191,7 +191,7 @@ export default function EmployeeModePicker({
         </View>
         {availableModes.length === 0 && (
           <Text style={styles.error}>
-            Hisobingizga ish rollari biriktirilmagan. Boshliq bilan bog‘laning.
+            Hisobingizga ish rollari biriktirilmagan. Boshliq bilan bog'laning.
           </Text>
         )}
         {!!error && (
@@ -298,6 +298,16 @@ const styles = StyleSheet.create({
   current: { fontSize: 12, fontWeight: "600", marginTop: 5 },
   dimmed: { opacity: 0.6 },
   error: { color: "#C3333D", fontSize: 14, lineHeight: 21, marginTop: 18 },
-  signOut: { alignSelf: "center", paddingVertical: 14, paddingHorizontal: 24, minHeight: 48, marginTop: 24, borderRadius: 12, backgroundColor: "#D33B45", alignItems: "center", justifyContent: "center" },
+  signOut: {
+    alignSelf: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    minHeight: 48,
+    marginTop: 24,
+    borderRadius: 12,
+    backgroundColor: "#D33B45",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   signOutText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
 });

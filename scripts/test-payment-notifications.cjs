@@ -22,5 +22,5 @@ vm.runInNewContext(code, { exports: exportsObject, URLSearchParams, require: nam
   const count = calls.length;
   assert.throws(() => exportsObject.getRegionPayments('token', 'invalid', '2026-12-22'));
   assert.equal(calls.length, count);
-  console.log('To‘lov bildirishnomalari: filtrlar, token, o‘qilganlik IDsi, umumiy belgilash, kunlik tushum va noto‘g‘ri ID tekshirildi.');
+  console.log('To'lov bildirishnomalari: filtrlar, token, o'qilganlik IDsi, umumiy belgilash, kunlik tushum va noto'g'ri ID tekshirildi.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

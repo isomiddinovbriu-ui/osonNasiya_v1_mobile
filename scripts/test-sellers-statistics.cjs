@@ -45,8 +45,8 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   assert.equal(new URL(service.sellersStatisticsPath({ ...base, period: 'date' }), 'https://example.test').searchParams.get('date'), base.date);
   const totals = (count, amount, initial) => ({ count, soldAmount: amount, downPaymentAmount: initial });
   const rows = [
-    { sellerId: 'a', sellerName: 'Ali', organizationId: null, selected: totals(2, 5000000, 800000), today: totals(4, 9000000, 1000000), yesterday: totals(1, 3000000, 500000) },
-    { sellerId: 'b', sellerName: 'Vali', organizationId: null, selected: totals(3, 3000000, 0), today: totals(0, 0, 0), yesterday: totals(0, 0, 0) },
+    { sellerId: 'a', sellerName: 'Ali', organizationId: 'org-a', organizationName: 'Asosiy tashkilot', mijoz_id: 42, selected: totals(2, 5000000, 800000), today: totals(4, 9000000, 1000000), yesterday: totals(1, 3000000, 500000) },
+    { sellerId: 'b', sellerName: 'Vali', organizationId: null, mijoz_id: null, selected: totals(3, 3000000, 0), today: totals(0, 0, 0), yesterday: totals(0, 0, 0) },
   ];
   const slices = service.sellerPieSlices(rows, 'selected', 'soldAmount');
   assert.equal(slices.length, 2);
@@ -92,6 +92,12 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   requests[0].resolve(response); await tick(); tree = render();
   assert.match(text(header(tree)), /5\s+ta/);
   assert.match(text(header(tree)), /8000000 so'm/);
+  const aliCard = find(list(tree).props.renderItem({ item: rows[0], index: 0 }), n => n.props?.accessibilityLabel === "Ali sotuvchisining to'liq statistikasi");
+  aliCard.props.onPress(); tree = render();
+  const expandedAliCard = list(tree).props.renderItem({ item: rows[0], index: 0 });
+  assert.equal(find(expandedAliCard, n => n.props?.accessibilityLabel === "Ali sotuvchisining to'liq statistikasi").props.accessibilityState.expanded, true);
+  assert.match(text(expandedAliCard), /Tashkilot:\s*Asosiy tashkilot/);
+  assert.match(text(expandedAliCard), /Mijoz ID:\s*#\s*42/);
   press(header(tree), 'Kecha'); tree = render();
   assert.match(text(header(tree)), /3000000 so'm/);
   assert.equal(find(header(tree), n => n.type === 'Chart').props.period, 'yesterday');

@@ -129,5 +129,14 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   tree = render(); await wait();
   assert.equal(requests.length, beforeInvalidRange);
   assert.ok(nodes(header(tree)).some(n => n.props?.accessibilityRole === 'alert'));
+  find(header(tree), n => n.type === 'Pressable' && text(n) === 'Sana').props.onPress();
+  tree = render(); await wait();
+  for (const label of ['Bugun', 'Kecha', '3 kun oldin', '1 hafta oldin']) {
+    assert.ok(nodes(header(tree)).some(n => n.type === 'Pressable' && text(n) === label), `${label} preset should be visible`);
+  }
+  find(header(tree), n => n.type === 'Pressable' && text(n) === '3 kun oldin').props.onPress();
+  tree = render(); await wait();
+  assert.equal(new URL(requests.at(-1).path, 'https://example.test').searchParams.get('date'), '2026-12-20');
+  requests.at(-1).resolve({ sales: [], meta: { total: 0, page: 1, limit: 20 } }); await tick();
   console.log('Seller list endpoint, search, pagination, minimal response, races, empty state and auth tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

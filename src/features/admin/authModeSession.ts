@@ -1,4 +1,9 @@
-import { ApiError, apiRequest, type AuthResult, type EmployeeMode } from "./api";
+import {
+    ApiError,
+    apiRequest,
+    type AuthResult,
+    type EmployeeMode,
+} from "./api";
 import { toSessionUser } from "./authMode";
 import { getStoredToken, setStoredAccessToken } from "./session";
 
@@ -11,7 +16,8 @@ export async function selectEmployeeMode(activeMode: EmployeeMode) {
     body: JSON.stringify({ activeMode }),
   });
   const user = toSessionUser(result);
-  if (user.activeMode !== activeMode) throw new Error("Tanlangan rol tasdiqlanmadi. Qayta urinib ko‘ring.");
+  if (user.activeMode !== activeMode)
+    throw new Error("Tanlangan rol tasdiqlanmadi. Qayta urinib ko'ring.");
   await setStoredAccessToken(result.accessToken);
   return user;
 }

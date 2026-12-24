@@ -140,7 +140,7 @@ test('refresh after a mode change uses the retained refresh token and restores t
 });
 
 test('a rejected mode selection keeps the current access and refresh tokens', async () => {
-  const env = runtime({ fetch: async () => json({ message: 'Ish rejimi noto‘g‘ri.' }, 400) });
+  const env = runtime({ fetch: async () => json({ message: 'Ish rejimi noto'g'ri.' }, 400) });
   const session = env.load('session');
   await session.setStoredSession({ token: 'current-access', refreshToken: 'current-refresh' });
   await assert.rejects(env.load('authModeSession').selectEmployeeMode('product_creator'), { status: 400 });
@@ -150,7 +150,7 @@ test('a rejected mode selection keeps the current access and refresh tokens', as
 
 test('work API 403 is reported without refreshing or widening the selected role', async () => {
   let count = 0;
-  const env = runtime({ fetch: async () => { count++; return json({ message: 'Ruxsat yo‘q.' }, 403); } });
+  const env = runtime({ fetch: async () => { count++; return json({ message: 'Ruxsat yo'q.' }, 403); } });
   const session = env.load('session');
   await session.setStoredSession({ token: 'seller-access', refreshToken: 'seller-refresh' });
   await assert.rejects(env.load('api').apiRequest('/products', { method: 'POST', headers: { Authorization: 'Bearer seller-access' } }), { status: 403 });

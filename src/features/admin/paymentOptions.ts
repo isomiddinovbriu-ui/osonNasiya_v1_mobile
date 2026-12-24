@@ -8,7 +8,11 @@ export type PaymentOptions = {
   categories: { category: string; apps: { id: string; label: string }[] }[];
 };
 
-export const PAYMENT_CARDS = ["1234567896543215", "8600123456789012", "9860432167891234"] as const;
+export const PAYMENT_CARDS = [
+  "1234567896543215",
+  "8600123456789012",
+  "9860432167891234",
+] as const;
 
 export function fullCardForLast4(last4: string) {
   const matches = PAYMENT_CARDS.filter((number) => number.endsWith(last4));
@@ -31,7 +35,9 @@ export function usePaymentOptions(token: string | null) {
       setOptions(result);
     } catch (cause) {
       setOptions(null);
-      setError(cause instanceof Error ? cause.message : "To‘lov usullari yuklanmadi.");
+      setError(
+        cause instanceof Error ? cause.message : "To'lov usullari yuklanmadi.",
+      );
     } finally {
       setLoading(false);
     }
@@ -54,15 +60,22 @@ export function paymentDetailsError(
   providerName: string,
   options: PaymentOptions | null,
 ) {
-  if (!options) return "To‘lov usullari yuklanishini kuting.";
-  if (!method || !["cash", "payment_app"].includes(method) || !options.methods.some((item) => item.id === method))
-    return "To‘lov usulini tanlang.";
+  if (!options) return "To'lov usullari yuklanishini kuting.";
+  if (
+    !method ||
+    !["cash", "payment_app"].includes(method) ||
+    !options.methods.some((item) => item.id === method)
+  )
+    return "To'lov usulini tanlang.";
   if (method === "payment_app") {
     if (!PAYMENT_CARDS.some((card) => card === cardNumber))
       return "Karta raqamini tanlang.";
     if (!options.providers.some((item) => item.id === provider))
-      return "To‘lov ilovasini tanlang.";
-    if (provider === "other" && (!providerName.trim() || providerName.trim().length > 80))
+      return "To'lov ilovasini tanlang.";
+    if (
+      provider === "other" &&
+      (!providerName.trim() || providerName.trim().length > 80)
+    )
       return "Boshqa ilova nomini kiriting (80 belgigacha).";
   }
   return "";
@@ -75,6 +88,10 @@ export function paymentExtraFields(
   providerName: string,
 ) {
   if (method === "payment_app")
-    return { provider, cardNumber, ...(provider === "other" ? { providerName: providerName.trim() } : {}) };
+    return {
+      provider,
+      cardNumber,
+      ...(provider === "other" ? { providerName: providerName.trim() } : {}),
+    };
   return {};
 }

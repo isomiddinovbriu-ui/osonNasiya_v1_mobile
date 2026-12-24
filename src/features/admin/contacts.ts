@@ -5,6 +5,7 @@ export type ContactEvent = {
   note: string;
   contactedAt: string;
   contactedBy: string;
+  contactedByName: string | null;
   nextContactDate: string | null;
   promisedDate: string | null;
   promisedAmount: number | null;

@@ -9,11 +9,11 @@ import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import NotificationSwitcher from "./NotificationSwitcher";
 import {
-  getProductNotifications,
-  markAllProductNotificationsRead,
-  openProductNotification,
-  type ProductNotification,
-  type ProductNotificationsResponse,
+    getProductNotifications,
+    markAllProductNotificationsRead,
+    openProductNotification,
+    type ProductNotification,
+    type ProductNotificationsResponse,
 } from "./productNotifications";
 import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
@@ -21,8 +21,8 @@ import { deleteStoredToken, getStoredToken } from "./session";
 type Filter = "all" | "unread" | "read";
 const filters: { value: Filter; label: string }[] = [
   { value: "all", label: "Barchasi" },
-  { value: "unread", label: "O‘qilmagan" },
-  { value: "read", label: "O‘qilgan" },
+  { value: "unread", label: "O'qilmagan" },
+  { value: "read", label: "O'qilgan" },
 ];
 
 export default function ProductNotificationsPage() {
@@ -30,11 +30,15 @@ export default function ProductNotificationsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [result, setResult] = useState<ProductNotificationsResponse | null>(null);
+  const [result, setResult] = useState<ProductNotificationsResponse | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
-  const [actionMessage, setActionMessage] = useState("Bildirishnoma ochilmoqda…");
+  const [actionMessage, setActionMessage] = useState(
+    "Bildirishnoma ochilmoqda…",
+  );
   const [error, setError] = useState("");
   const actionInFlight = useRef(false);
 
@@ -43,38 +47,65 @@ export default function ProductNotificationsPage() {
       await deleteStoredToken();
       router.replace("/");
     } else {
-      setError(cause instanceof Error ? cause.message : "Bildirishnomalarni yuklab bo‘lmadi.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Bildirishnomalarni yuklab bo'lmadi.",
+      );
     }
   }, []);
 
-  useFocusEffect(useCallback(() => {
-    void refreshKey;
-    let active = true;
-    setLoading(true);
-    setError("");
-    void (async () => {
-      try {
-        const token = await getStoredToken();
-        if (!token) { router.replace("/"); return; }
-        const session = await getAuthSession({ headers: { Authorization: `Bearer ${token}` } });
-        if (session.user.accountRole !== "org_admin" && !(session.user.accountRole === "employee" && session.user.activeMode)) {
-          router.replace("/"); return;
+  useFocusEffect(
+    useCallback(() => {
+      void refreshKey;
+      let active = true;
+      setLoading(true);
+      setError("");
+      void (async () => {
+        try {
+          const token = await getStoredToken();
+          if (!token) {
+            router.replace("/");
+            return;
+          }
+          const session = await getAuthSession({
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (
+            session.user.accountRole !== "org_admin" &&
+            !(
+              session.user.accountRole === "employee" && session.user.activeMode
+            )
+          ) {
+            router.replace("/");
+            return;
+          }
+          const data = await getProductNotifications(token, {
+            page,
+            limit: 20,
+            is_read: filter === "all" ? undefined : filter === "read",
+          });
+          if (!active) return;
+          const lastPage = Math.max(1, Math.ceil(data.total / data.limit));
+          if (page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+          setResult(data);
+        } catch (cause) {
+          if (active) await handleError(cause);
+        } finally {
+          if (active) {
+            setLoading(false);
+            setRefreshing(false);
+          }
         }
-        const data = await getProductNotifications(token, {
-          page, limit: 20, is_read: filter === "all" ? undefined : filter === "read",
-        });
-        if (!active) return;
-        const lastPage = Math.max(1, Math.ceil(data.total / data.limit));
-        if (page > lastPage) { setPage(lastPage); return; }
-        setResult(data);
-      } catch (cause) {
-        if (active) await handleError(cause);
-      } finally {
-        if (active) { setLoading(false); setRefreshing(false); }
-      }
-    })();
-    return () => { active = false; };
-  }, [filter, page, refreshKey, handleError]));
+      })();
+      return () => {
+        active = false;
+      };
+    }, [filter, page, refreshKey, handleError]),
+  );
 
   function refresh() {
     if (actionInFlight.current || loading || refreshing) return;
@@ -82,7 +113,10 @@ export default function ProductNotificationsPage() {
     setRefreshKey((current) => current + 1);
   }
 
-  async function runAction(action: (token: string) => Promise<void>, message = "Bildirishnoma ochilmoqda…") {
+  async function runAction(
+    action: (token: string) => Promise<void>,
+    message = "Bildirishnoma ochilmoqda…",
+  ) {
     if (actionInFlight.current) return;
     actionInFlight.current = true;
     setActionBusy(true);
@@ -90,7 +124,10 @@ export default function ProductNotificationsPage() {
     setError("");
     try {
       const token = await getStoredToken();
-      if (!token) { router.replace("/"); return; }
+      if (!token) {
+        router.replace("/");
+        return;
+      }
       await action(token);
     } catch (cause) {
       await handleError(cause);
@@ -103,7 +140,14 @@ export default function ProductNotificationsPage() {
   function open(item: ProductNotification) {
     void runAction(async (token) => {
       const productId = await openProductNotification(token, item);
-      router.push({ pathname: "/catalog/product-detail", params: { productId, productName: item.productName, universalId: item.universalId } } as Href);
+      router.push({
+        pathname: "/catalog/product-detail",
+        params: {
+          productId,
+          productName: item.productName,
+          universalId: item.universalId,
+        },
+      } as Href);
     });
   }
 
@@ -113,46 +157,218 @@ export default function ProductNotificationsPage() {
       setRefreshing(true);
       setPage(1);
       setRefreshKey((current) => current + 1);
-    }, "Barchasi o‘qildi deb belgilanmoqda…");
+    }, "Barchasi o'qildi deb belgilanmoqda…");
   }
 
-  const totalPages = result ? Math.max(1, Math.ceil(result.total / result.limit)) : 1;
+  const totalPages = result
+    ? Math.max(1, Math.ceil(result.total / result.limit))
+    : 1;
   const busy = loading || refreshing || actionBusy;
 
   return (
-    <FullScreenLoading active={refreshing || actionBusy} message={actionBusy ? actionMessage : "Yangilanmoqda…"}>
+    <FullScreenLoading
+      active={refreshing || actionBusy}
+      message={actionBusy ? actionMessage : "Yangilanmoqda…"}
+    >
       <View style={styles.screen}>
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-          <View style={styles.headerRow}><Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back} accessibilityRole="button"><Text style={styles.link}>‹ Orqaga</Text></Pressable><NotificationSwitcher exclude="products" /></View>
+          <View style={styles.headerRow}>
+            <Pressable
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace("/")
+              }
+              style={styles.back}
+              accessibilityRole="button"
+            >
+              <Text style={styles.link}>‹ Orqaga</Text>
+            </Pressable>
+            <NotificationSwitcher exclude="products" />
+          </View>
           <Text style={styles.title}>Mahsulot yangiliklari</Text>
-          <Text style={styles.subtitle}>{result?.unreadCount ?? 0} ta o‘qilmagan bildirishnoma</Text>
+          <Text style={styles.subtitle}>
+            {result?.unreadCount ?? 0} ta o'qilmagan bildirishnoma
+          </Text>
         </View>
         <FlatList
-          data={loading || error ? [] : result?.notifications ?? []}
+          data={loading || error ? [] : (result?.notifications ?? [])}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          refreshControl={<PullRefreshControl refreshing={refreshing} onRefresh={refresh} />}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + 24 },
+          ]}
+          refreshControl={
+            <PullRefreshControl refreshing={refreshing} onRefresh={refresh} />
+          }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={<View style={styles.listHeader}>
-            <View style={styles.filters}>{filters.map((option) => <Pressable key={option.value} disabled={actionBusy} onPress={() => { setFilter(option.value); setPage(1); }} style={[styles.filter, filter === option.value && styles.filterSelected]} accessibilityRole="radio" accessibilityState={{ selected: filter === option.value }}><Text style={[styles.filterText, filter === option.value && styles.filterTextSelected]}>{option.label}</Text></Pressable>)}</View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.muted}>Jami: {result?.total ?? 0}</Text>
-              <Pressable onPress={readAll} disabled={busy || !result?.unreadCount} style={styles.readAll} accessibilityRole="button"><Text style={[styles.link, (busy || !result?.unreadCount) && styles.disabled]}>Barchasini o‘qildi qilish</Text></Pressable>
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              <View style={styles.filters}>
+                {filters.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    disabled={actionBusy}
+                    onPress={() => {
+                      setFilter(option.value);
+                      setPage(1);
+                    }}
+                    style={[
+                      styles.filter,
+                      filter === option.value && styles.filterSelected,
+                    ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: filter === option.value }}
+                  >
+                    <Text
+                      style={[
+                        styles.filterText,
+                        filter === option.value && styles.filterTextSelected,
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.muted}>Jami: {result?.total ?? 0}</Text>
+                <Pressable
+                  onPress={readAll}
+                  disabled={busy || !result?.unreadCount}
+                  style={styles.readAll}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.link,
+                      (busy || !result?.unreadCount) && styles.disabled,
+                    ]}
+                  >
+                    Barchasini o'qildi qilish
+                  </Text>
+                </Pressable>
+              </View>
+              {!!error && (
+                <View style={styles.errorCard}>
+                  <Text style={styles.error} accessibilityRole="alert">
+                    {error}
+                  </Text>
+                  <Pressable
+                    onPress={() => setRefreshKey((current) => current + 1)}
+                    style={styles.back}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.link}>Qayta urinish</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
-            {!!error && <View style={styles.errorCard}><Text style={styles.error} accessibilityRole="alert">{error}</Text><Pressable onPress={() => setRefreshKey((current) => current + 1)} style={styles.back} accessibilityRole="button"><Text style={styles.link}>Qayta urinish</Text></Pressable></View>}
-          </View>}
-          renderItem={({ item }) => <Pressable onPress={() => open(item)} disabled={actionBusy} style={({ pressed }) => [styles.card, !item.is_read && styles.unreadCard, pressed && styles.disabled]} accessibilityRole="button" accessibilityLabel={`${item.is_read ? "O‘qilgan" : "Yangi"}. ${item.productName}. Mahsulotni ochish`}>
-            <View style={styles.cardTop}>
-              <View style={styles.productIcon}><SymbolView name={{ ios: "shippingbox.fill", android: "inventory_2", web: "inventory_2" }} tintColor="#7654B5" size={21} /></View>
-              <Text style={styles.productName}>{item.productName || item.productTitle}</Text>
-              {!item.is_read && <View style={styles.unreadDot} />}
-            </View>
-            <Text style={styles.body}>{item.actorName?.trim() || (item.actorRole === "org_admin" ? "Boshliq" : "Mahsulot yaratuvchi")} {item.productName} mahsulotini yaratdi.</Text>
-            <View style={styles.metaRow}><Text selectable style={styles.code}>{item.universalId}</Text><Text style={styles.readState}>{item.is_read ? "O‘qilgan" : "Yangi"}</Text></View>
-            <Text style={styles.date}>{formatDate(item.createdAt)}</Text>
-          </Pressable>}
-          ListEmptyComponent={loading ? <View style={styles.empty}><LoadingMark size={72} /><Text style={styles.muted}>Yuklanmoqda…</Text></View> : !error ? <View style={styles.empty}><SymbolView name={{ ios: "bell.slash", android: "notifications_off", web: "notifications_off" }} tintColor="#9AA6B5" size={40} /><Text style={styles.emptyTitle}>Bildirishnoma yo‘q</Text><Text style={styles.emptyText}>{filter === "unread" ? "Barcha bildirishnomalar o‘qilgan." : filter === "read" ? "Hali o‘qilgan bildirishnoma yo‘q." : "Yangi mahsulotlar haqidagi xabarlar shu yerda chiqadi."}</Text></View> : null}
-          ListFooterComponent={!loading && !error && totalPages > 1 ? <View style={styles.pagination}><Pressable disabled={page <= 1 || busy} style={styles.back} onPress={() => setPage((current) => current - 1)} accessibilityRole="button"><Text style={[styles.link, page <= 1 && styles.disabled]}>‹ Oldingi</Text></Pressable><Text style={styles.muted}>{page} / {totalPages}</Text><Pressable disabled={page >= totalPages || busy} style={styles.back} onPress={() => setPage((current) => current + 1)} accessibilityRole="button"><Text style={[styles.link, page >= totalPages && styles.disabled]}>Keyingi ›</Text></Pressable></View> : null}
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => open(item)}
+              disabled={actionBusy}
+              style={({ pressed }) => [
+                styles.card,
+                !item.is_read && styles.unreadCard,
+                pressed && styles.disabled,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.is_read ? "O'qilgan" : "Yangi"}. ${item.productName}. Mahsulotni ochish`}
+            >
+              <View style={styles.cardTop}>
+                <View style={styles.productIcon}>
+                  <SymbolView
+                    name={{
+                      ios: "shippingbox.fill",
+                      android: "inventory_2",
+                      web: "inventory_2",
+                    }}
+                    tintColor="#7654B5"
+                    size={21}
+                  />
+                </View>
+                <Text style={styles.productName}>
+                  {item.productName || item.productTitle}
+                </Text>
+                {!item.is_read && <View style={styles.unreadDot} />}
+              </View>
+              <Text style={styles.body}>
+                {item.actorName?.trim() ||
+                  (item.actorRole === "org_admin"
+                    ? "Boshliq"
+                    : "Mahsulot yaratuvchi")}{" "}
+                {item.productName} mahsulotini yaratdi.
+              </Text>
+              <View style={styles.metaRow}>
+                <Text selectable style={styles.code}>
+                  {item.universalId}
+                </Text>
+                <Text style={styles.readState}>
+                  {item.is_read ? "O'qilgan" : "Yangi"}
+                </Text>
+              </View>
+              <Text style={styles.date}>{formatDate(item.createdAt)}</Text>
+            </Pressable>
+          )}
+          ListEmptyComponent={
+            loading ? (
+              <View style={styles.empty}>
+                <LoadingMark size={72} />
+                <Text style={styles.muted}>Yuklanmoqda…</Text>
+              </View>
+            ) : !error ? (
+              <View style={styles.empty}>
+                <SymbolView
+                  name={{
+                    ios: "bell.slash",
+                    android: "notifications_off",
+                    web: "notifications_off",
+                  }}
+                  tintColor="#9AA6B5"
+                  size={40}
+                />
+                <Text style={styles.emptyTitle}>Bildirishnoma yo'q</Text>
+                <Text style={styles.emptyText}>
+                  {filter === "unread"
+                    ? "Barcha bildirishnomalar o'qilgan."
+                    : filter === "read"
+                      ? "Hali o'qilgan bildirishnoma yo'q."
+                      : "Yangi mahsulotlar haqidagi xabarlar shu yerda chiqadi."}
+                </Text>
+              </View>
+            ) : null
+          }
+          ListFooterComponent={
+            !loading && !error && totalPages > 1 ? (
+              <View style={styles.pagination}>
+                <Pressable
+                  disabled={page <= 1 || busy}
+                  style={styles.back}
+                  onPress={() => setPage((current) => current - 1)}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.link, page <= 1 && styles.disabled]}>
+                    ‹ Oldingi
+                  </Text>
+                </Pressable>
+                <Text style={styles.muted}>
+                  {page} / {totalPages}
+                </Text>
+                <Pressable
+                  disabled={page >= totalPages || busy}
+                  style={styles.back}
+                  onPress={() => setPage((current) => current + 1)}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[styles.link, page >= totalPages && styles.disabled]}
+                  >
+                    Keyingi ›
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null
+          }
         />
       </View>
     </FullScreenLoading>
@@ -160,9 +376,20 @@ export default function ProductNotificationsPage() {
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
-  header: { paddingHorizontal: 18, paddingBottom: 18, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E8EDF4" },
+  header: {
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E8EDF4",
+  },
   back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   title: { color: "#172536", fontSize: 26, fontWeight: "800" },
   subtitle: { color: "#627184", fontSize: 14, marginTop: 7 },
@@ -170,30 +397,84 @@ const styles = StyleSheet.create({
   listHeader: { gap: 14, marginBottom: 14 },
   link: { color: "#1677D2", fontSize: 14, fontWeight: "700" },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  filter: { paddingHorizontal: 13, paddingVertical: 12, borderRadius: 11, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE6EF" },
+  filter: {
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#DFE6EF",
+  },
   filterSelected: { backgroundColor: "#1677D2", borderColor: "#1677D2" },
   filterText: { color: "#627184", fontSize: 13, fontWeight: "600" },
   filterTextSelected: { color: "#FFFFFF" },
-  summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   readAll: { minHeight: 44, justifyContent: "center" },
   muted: { color: "#627184", fontSize: 13 },
   separator: { height: 12 },
-  card: { padding: 16, gap: 12, borderRadius: 16, borderWidth: 1, borderColor: "#E4EAF1", backgroundColor: "#FFFFFF" },
+  card: {
+    padding: 16,
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E4EAF1",
+    backgroundColor: "#FFFFFF",
+  },
   unreadCard: { backgroundColor: "#F0F7FF", borderColor: "#CDE3FB" },
   cardTop: { flexDirection: "row", gap: 10, alignItems: "center" },
-  productIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: "#F0EAFC", alignItems: "center", justifyContent: "center" },
-  productName: { flex: 1, color: "#172536", fontSize: 16, lineHeight: 23, fontWeight: "700" },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#1677D2" },
+  productIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: "#F0EAFC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  productName: {
+    flex: 1,
+    color: "#172536",
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: "700",
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#1677D2",
+  },
   body: { color: "#46586D", fontSize: 14, lineHeight: 22 },
-  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
   code: { color: "#627184", fontSize: 12, fontWeight: "600", flexShrink: 1 },
   readState: { color: "#1677D2", fontSize: 12, fontWeight: "600" },
   date: { color: "#7C899B", fontSize: 12 },
   empty: { alignItems: "center", paddingVertical: 42, gap: 14 },
   emptyTitle: { color: "#172536", fontSize: 18, fontWeight: "700" },
-  emptyText: { color: "#627184", fontSize: 14, lineHeight: 22, textAlign: "center", maxWidth: 280 },
+  emptyText: {
+    color: "#627184",
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: "center",
+    maxWidth: 280,
+  },
   errorCard: { backgroundColor: "#FFF1F1", borderRadius: 12, padding: 14 },
   error: { color: "#C3333D", fontSize: 14, lineHeight: 22 },
-  pagination: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 },
+  pagination: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 20,
+  },
   disabled: { opacity: 0.5 },
 });

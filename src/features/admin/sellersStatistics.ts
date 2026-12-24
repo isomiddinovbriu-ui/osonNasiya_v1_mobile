@@ -7,6 +7,10 @@ export type SellerStatisticsRow = {
   sellerId: string;
   sellerName: string | null;
   organizationId: string | null;
+  organizationName?: string | null;
+  mijoz_id?: number | null;
+  customerId?: string | null;
+  customerMijozId?: number | null;
   selected: SellerTotals;
   today: SellerTotals;
   yesterday: SellerTotals;

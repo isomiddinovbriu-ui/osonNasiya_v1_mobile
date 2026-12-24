@@ -86,7 +86,7 @@ class ApiError extends Error { constructor(message, status) { super(message); th
   assert.match(text(tree), /1 mln 500 ming so'm/);
   assert.equal(query(base).get('paymentStatus'), null);
   assert.ok(!nodes(tree).some(n => n.props?.accessibilityLabel === 'Ali, savdo tafsiloti'));
-  find(tree, n => n.props?.accessibilityLabel === 'Mijozlar ro‘yxatini ochish').props.onPress();
+  find(tree, n => n.props?.accessibilityLabel === 'Mijozlar ro'yxatini ochish').props.onPress();
   assert.equal(routes[0], '/my-sales');
   press(tree, 'Boshqa sana'); tree = render(); await tick();
   find(tree, n => n.type === 'DateFilter' && n.props.label === 'Sana').props.onChange('2026-12-22');

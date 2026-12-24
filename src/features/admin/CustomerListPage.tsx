@@ -1,35 +1,35 @@
-import { getAuthSession, ApiError, apiRequest } from "./api";
 import * as Location from "expo-location";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  FlatList,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    FlatList,
+    Keyboard,
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getCustomerProgress } from "./customerProgress";
+import { ApiError, apiRequest, getAuthSession } from "./api";
 import CatalogFilterPicker, {
-  type CatalogFilterValues,
+    type CatalogFilterValues,
 } from "./CatalogFilterPicker";
 import CustomerDateFilters, {
-  type DateFilterValues,
+    type DateFilterValues,
 } from "./CustomerDateFilters";
+import { getCustomerProgress } from "./customerProgress";
 import {
-  formatDate,
-  formatMoney,
-  validPaymentMonth,
-  type Customer,
-  type CustomerListResponse,
+    formatDate,
+    formatMoney,
+    validPaymentMonth,
+    type Customer,
+    type CustomerListResponse,
 } from "./customers";
-import LoadingMark from "./LoadingMark";
 import ListPagination from "./ListPagination";
+import LoadingMark from "./LoadingMark";
 import { formatMoneyWithUnits } from "./money";
 import NearbyLocationFilter, { type Coordinates } from "./NearbyLocationFilter";
 import { PullRefreshControl } from "./PullRefresh";
@@ -78,7 +78,12 @@ type FieldKey = (typeof filterFields)[number]["key"];
 type NumericKey = (typeof numericFields)[number]["key"];
 type NumericFilterKey = NumericKey | `${NumericKey}Min` | `${NumericKey}Max`;
 type ChoiceKey = "hasDebt" | "paymentMethod" | "paymentType";
-type FilterKey = FieldKey | NumericFilterKey | ChoiceKey | "search" | "assignedTo";
+type FilterKey =
+  | FieldKey
+  | NumericFilterKey
+  | ChoiceKey
+  | "search"
+  | "assignedTo";
 type Filters = Record<FilterKey, string>;
 const emptyFilters = Object.fromEntries([
   ...filterFields.map((field) => [field.key, ""]),
@@ -124,7 +129,7 @@ const filterGroups: {
 }[] = [
   {
     id: "customer",
-    title: "Mijoz ma’lumotlari",
+    title: "Mijoz ma'lumotlari",
     fields: ["mijoz_id", "mijoz_idMin", "mijoz_idMax", "name", "phoneNumber"],
   },
   {
@@ -187,7 +192,9 @@ type NearbyResponse = { customers: NearbyCustomer[]; total: number };
 const pageSize = 10;
 
 function formatDistance(distanceKm: number) {
-  return distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toLocaleString("uz-UZ", { maximumFractionDigits: 1 })} km`;
+  return distanceKm < 1
+    ? `${Math.round(distanceKm * 1000)} m`
+    : `${distanceKm.toLocaleString("uz-UZ", { maximumFractionDigits: 1 })} km`;
 }
 
 export default function CustomerListPage() {
@@ -211,7 +218,10 @@ export default function CustomerListPage() {
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState("");
   const requestId = useRef(0);
-  const nearbyParams = useRef<{ point: Coordinates; radiusMeters: number } | null>(null);
+  const nearbyParams = useRef<{
+    point: Coordinates;
+    radiusMeters: number;
+  } | null>(null);
   const locationRequestId = useRef(0);
   const lastChangedKey = useRef<
     FilterKey | "catalog" | "dates" | "location" | "clear" | null
@@ -475,7 +485,10 @@ export default function CustomerListPage() {
           setFilterError("Mijoz raqami oralig'i noto'g'ri.");
           return;
         }
-        if (draft.paymentMonth.trim() && !validPaymentMonth(draft.paymentMonth.trim())) {
+        if (
+          draft.paymentMonth.trim() &&
+          !validPaymentMonth(draft.paymentMonth.trim())
+        ) {
           setFilterError("To'lov oyini YYYY-MM shaklida kiriting.");
           return;
         }
@@ -584,46 +597,56 @@ export default function CustomerListPage() {
             accessibilityLabel="Mijoz qo'shish"
           >
             <Text style={styles.addCustomerIcon}>+</Text>
-            <Text style={styles.addCustomerText}>Mijoz qo‘shish</Text>
+            <Text style={styles.addCustomerText}>Mijoz qo'shish</Text>
           </Pressable>
         </View>
       )}
       <Text style={styles.title}>Mijozlar</Text>
       <Text style={styles.subtitle}>
-        {locationPoint ? "Tanlangan joy atrofidagi mijozlar." : "Mijozlarni qidiring va savdo ma’lumotlarini ko'ring."}
+        {locationPoint
+          ? "Tanlangan joy atrofidagi mijozlar."
+          : "Mijozlarni qidiring va savdo ma'lumotlarini ko'ring."}
       </Text>
       <View style={styles.card}>
-        {locationPoint ? <View style={styles.nearbySummary}>
-          <Text style={styles.nearbyTitle}>📍 Yaqindagi mijozlar</Text>
-          <Text style={styles.hint}>Radius: {locationRadiusMeters.toLocaleString("uz-UZ")} metr</Text>
-          <Pressable onPress={clearLocation} accessibilityRole="button"><Text style={styles.link}>Barcha mijozlarga qaytish</Text></Pressable>
-        </View> : <>
-        <Text style={styles.label}>Umumiy qidiruv</Text>
-        <TextInput
-          style={styles.input}
-          value={draft.search}
-          onChangeText={(value) => update("search", value)}
-          placeholder="Ism, telefon, mahsulot yoki izoh"
-          maxLength={100}
-          returnKeyType="search"
-          onSubmitEditing={() => Keyboard.dismiss()}
-        />
-        <Text style={styles.label}>Qarz holati</Text>
-        <View style={styles.options}>
-          {[
-            { value: "", label: "Barchasi" },
-            { value: "true", label: "Qarzi bor" },
-            { value: "false", label: "Qarzi yopilgan" },
-          ].map((item) => (
-            <Choice
-              key={item.label}
-              title={item.label}
-              selected={draft.hasDebt === item.value}
-              onPress={() => update("hasDebt", item.value)}
+        {locationPoint ? (
+          <View style={styles.nearbySummary}>
+            <Text style={styles.nearbyTitle}>📍 Yaqindagi mijozlar</Text>
+            <Text style={styles.hint}>
+              Radius: {locationRadiusMeters.toLocaleString("uz-UZ")} metr
+            </Text>
+            <Pressable onPress={clearLocation} accessibilityRole="button">
+              <Text style={styles.link}>Barcha mijozlarga qaytish</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.label}>Umumiy qidiruv</Text>
+            <TextInput
+              style={styles.input}
+              value={draft.search}
+              onChangeText={(value) => update("search", value)}
+              placeholder="Ism, telefon, mahsulot yoki izoh"
+              maxLength={100}
+              returnKeyType="search"
+              onSubmitEditing={() => Keyboard.dismiss()}
             />
-          ))}
-        </View>
-        </>}
+            <Text style={styles.label}>Qarz holati</Text>
+            <View style={styles.options}>
+              {[
+                { value: "", label: "Barchasi" },
+                { value: "true", label: "Qarzi bor" },
+                { value: "false", label: "Qarzi yopilgan" },
+              ].map((item) => (
+                <Choice
+                  key={item.label}
+                  title={item.label}
+                  selected={draft.hasDebt === item.value}
+                  onPress={() => update("hasDebt", item.value)}
+                />
+              ))}
+            </View>
+          </>
+        )}
         <Pressable
           onPress={() => setFiltersOpen((open) => !open)}
           style={styles.expand}
@@ -631,258 +654,281 @@ export default function CustomerListPage() {
         >
           <Text style={styles.link}>
             {locationPoint
-              ? filtersOpen ? "Lokatsiya sozlamalarini yopish" : "Lokatsiya sozlamalari"
-              : filtersOpen ? "Kengaytirilgan filtrlarni yopish" : "Kengaytirilgan filtrlar"}{" "}
-            {!locationPoint && draftAdvancedCount > 0 ? `(${draftAdvancedCount})` : ""}
+              ? filtersOpen
+                ? "Lokatsiya sozlamalarini yopish"
+                : "Lokatsiya sozlamalari"
+              : filtersOpen
+                ? "Kengaytirilgan filtrlarni yopish"
+                : "Kengaytirilgan filtrlar"}{" "}
+            {!locationPoint && draftAdvancedCount > 0
+              ? `(${draftAdvancedCount})`
+              : ""}
           </Text>
         </Pressable>
         {filtersOpen && (
           <View style={styles.filterGroups}>
-            {filterGroups.filter((group) => !locationPoint || group.id === "location").map((group) => {
-              const expanded = openGroup === group.id;
-              const count = groupCount(group);
-              return (
-                <View key={group.id} style={styles.filterGroup}>
-                  <Pressable
-                    style={styles.groupHeader}
-                    onPress={() => {
-                      setOpenGroup(expanded ? null : group.id);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded }}
-                  >
-                    <Text style={styles.groupTitle}>{group.title}</Text>
-                    <View style={styles.groupTrailing}>
-                      {count > 0 && (
-                        <Text style={styles.groupCount}>{count}</Text>
-                      )}
-                      <Text style={styles.chevron}>{expanded ? "−" : "+"}</Text>
-                    </View>
-                  </Pressable>
-                  {expanded && (
-                    <View style={styles.groupBody}>
-                      {group.id === "catalog" && token && (
-                        <>
-                          <CatalogFilterPicker
-                            token={token}
-                            values={{
-                              regionId: draft.regionId,
-                              groupId: draft.groupId,
-                              productId: draft.productId,
-                            }}
-                            onChange={updateCatalog}
-                            onSessionExpired={handleExpired}
-                          />
-                          <Text style={styles.label}>
-                            Mahsulot nomi bo‘yicha
-                          </Text>
-                          <TextInput
-                            style={styles.input}
-                            value={draft.productName}
-                            onChangeText={(value) =>
-                              update("productName", value)
-                            }
-                            placeholder="Mahsulot nomi"
-                            maxLength={100}
-                          />
-                        </>
-                      )}
-                      {group.id === "dates" && (
-                        <CustomerDateFilters
-                          values={{
-                            createdFrom: draft.createdFrom,
-                            createdTo: draft.createdTo,
-                            paidFrom: draft.paidFrom,
-                            paidTo: draft.paidTo,
-                          }}
-                          onChange={updateDates}
-                        />
-                      )}
-                      {group.id === "location" && (
-                        <NearbyLocationFilter
-                          point={locationPoint}
-                          address={locationAddress}
-                          radiusMeters={locationRadiusMeters}
-                          busy={locationBusy}
-                          error={locationError}
-                          active={hasLocationFilter}
-                          onLocate={() => void locateAdmin()}
-                          onManualLocation={applyManualLocation}
-                          onRadiusChange={(radiusMeters) => {
-                            if (locationPoint) applyLocation(locationPoint, radiusMeters);
-                            else setLocationRadiusMeters(radiusMeters);
-                          }}
-                          onClear={clearLocation}
-                        />
-                      )}
-                      {group.id === "other" && token && (
-                        <>
-                        <StaffFilterPicker
-                          token={token}
-                          value={draft.createdBy}
-                          onChange={(value) => update("createdBy", value)}
-                          onSessionExpired={handleExpired}
-                        />
-                        <StaffFilterPicker
-                          token={token}
-                          value={draft.assignedTo}
-                          onChange={(value) => update("assignedTo", value)}
-                          onSessionExpired={handleExpired}
-                          label="Mas’ul xodim"
-                          allowedRoles={["sotuvchi", "yiguvchi"]}
-                        />
-                        </>
-                      )}
-                      {group.id !== "catalog" &&
-                        group.id !== "dates" &&
-                        group.id !== "location" && (
+            {filterGroups
+              .filter((group) => !locationPoint || group.id === "location")
+              .map((group) => {
+                const expanded = openGroup === group.id;
+                const count = groupCount(group);
+                return (
+                  <View key={group.id} style={styles.filterGroup}>
+                    <Pressable
+                      style={styles.groupHeader}
+                      onPress={() => {
+                        setOpenGroup(expanded ? null : group.id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded }}
+                    >
+                      <Text style={styles.groupTitle}>{group.title}</Text>
+                      <View style={styles.groupTrailing}>
+                        {count > 0 && (
+                          <Text style={styles.groupCount}>{count}</Text>
+                        )}
+                        <Text style={styles.chevron}>
+                          {expanded ? "−" : "+"}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    {expanded && (
+                      <View style={styles.groupBody}>
+                        {group.id === "catalog" && token && (
                           <>
-                            {(group.fields ?? []).map((key) => {
-                              if (key === "createdBy") return null;
-                              if (key === "mijoz_idMax") return null;
-                              if (key === "mijoz_idMin")
-                                return (
-                                  <View key={key}>
-                                    <Text style={styles.label}>
-                                      Mijoz raqami oralig‘i
-                                    </Text>
-                                    <View style={styles.rangeRow}>
-                                      <TextInput
-                                        style={[
-                                          styles.input,
-                                          styles.rangeInput,
-                                        ]}
-                                        value={draft.mijoz_idMin}
-                                        onChangeText={(value) =>
-                                          update("mijoz_idMin", value)
-                                        }
-                                        placeholder="Dan"
-                                        accessibilityLabel="Mijoz raqami: dan"
-                                        keyboardType="number-pad"
-                                        maxLength={15}
-                                      />
-                                      <TextInput
-                                        style={[
-                                          styles.input,
-                                          styles.rangeInput,
-                                        ]}
-                                        value={draft.mijoz_idMax}
-                                        onChangeText={(value) =>
-                                          update("mijoz_idMax", value)
-                                        }
-                                        placeholder="Gacha"
-                                        accessibilityLabel="Mijoz raqami: gacha"
-                                        keyboardType="number-pad"
-                                        maxLength={15}
-                                      />
-                                    </View>
-                                  </View>
-                                );
-                              const field = filterFields.find(
-                                (item) => item.key === key,
-                              )!;
-                              return (
-                                <View key={key}>
-                                  <Text style={styles.label}>
-                                    {field.label}
-                                  </Text>
-                                  <TextInput
-                                    style={styles.input}
-                                    value={draft[key]}
-                                    onChangeText={(value) => update(key, value)}
-                                    placeholder={
-                                      key === "paymentMonth"
-                                        ? "YYYY-MM"
-                                        : key.endsWith("From") || key.endsWith("To")
-                                        ? "YYYY-MM-DD"
-                                        : field.label
-                                    }
-                                    keyboardType={field.keyboard}
-                                    maxLength={
-                                      key === "paymentMonth"
-                                        ? 7
-                                        : key.endsWith("From") || key.endsWith("To")
-                                        ? 10
-                                        : 100
-                                    }
-                                    autoCapitalize="none"
-                                  />
-                                </View>
-                              );
-                            })}
-                            {(group.numbers ?? []).map((key) => {
-                              const field = numericFields.find(
-                                (item) => item.key === key,
-                              )!;
-                              return (
-                                <View key={key}>
-                                  <Text style={styles.label}>
-                                    {field.label}
-                                  </Text>
-                                  <TextInput
-                                    style={styles.input}
-                                    value={draft[key]}
-                                    onChangeText={(value) => update(key, value)}
-                                    placeholder="Aniq qiymat"
-                                    keyboardType="decimal-pad"
-                                    maxLength={20}
-                                  />
-                                  <View style={styles.rangeRow}>
-                                    {(["Min", "Max"] as const).map((suffix) => {
-                                      const rangeKey: NumericFilterKey = `${key}${suffix}`;
-                                      return (
+                            <CatalogFilterPicker
+                              token={token}
+                              values={{
+                                regionId: draft.regionId,
+                                groupId: draft.groupId,
+                                productId: draft.productId,
+                              }}
+                              onChange={updateCatalog}
+                              onSessionExpired={handleExpired}
+                            />
+                            <Text style={styles.label}>
+                              Mahsulot nomi bo'yicha
+                            </Text>
+                            <TextInput
+                              style={styles.input}
+                              value={draft.productName}
+                              onChangeText={(value) =>
+                                update("productName", value)
+                              }
+                              placeholder="Mahsulot nomi"
+                              maxLength={100}
+                            />
+                          </>
+                        )}
+                        {group.id === "dates" && (
+                          <CustomerDateFilters
+                            values={{
+                              createdFrom: draft.createdFrom,
+                              createdTo: draft.createdTo,
+                              paidFrom: draft.paidFrom,
+                              paidTo: draft.paidTo,
+                            }}
+                            onChange={updateDates}
+                          />
+                        )}
+                        {group.id === "location" && (
+                          <NearbyLocationFilter
+                            point={locationPoint}
+                            address={locationAddress}
+                            radiusMeters={locationRadiusMeters}
+                            busy={locationBusy}
+                            error={locationError}
+                            active={hasLocationFilter}
+                            onLocate={() => void locateAdmin()}
+                            onManualLocation={applyManualLocation}
+                            onRadiusChange={(radiusMeters) => {
+                              if (locationPoint)
+                                applyLocation(locationPoint, radiusMeters);
+                              else setLocationRadiusMeters(radiusMeters);
+                            }}
+                            onClear={clearLocation}
+                          />
+                        )}
+                        {group.id === "other" && token && (
+                          <>
+                            <StaffFilterPicker
+                              token={token}
+                              value={draft.createdBy}
+                              onChange={(value) => update("createdBy", value)}
+                              onSessionExpired={handleExpired}
+                            />
+                            <StaffFilterPicker
+                              token={token}
+                              value={draft.assignedTo}
+                              onChange={(value) => update("assignedTo", value)}
+                              onSessionExpired={handleExpired}
+                              label="Mas'ul xodim"
+                              allowedRoles={["sotuvchi", "yiguvchi"]}
+                            />
+                          </>
+                        )}
+                        {group.id !== "catalog" &&
+                          group.id !== "dates" &&
+                          group.id !== "location" && (
+                            <>
+                              {(group.fields ?? []).map((key) => {
+                                if (key === "createdBy") return null;
+                                if (key === "mijoz_idMax") return null;
+                                if (key === "mijoz_idMin")
+                                  return (
+                                    <View key={key}>
+                                      <Text style={styles.label}>
+                                        Mijoz raqami oralig'i
+                                      </Text>
+                                      <View style={styles.rangeRow}>
                                         <TextInput
-                                          key={suffix}
                                           style={[
                                             styles.input,
                                             styles.rangeInput,
                                           ]}
-                                          value={draft[rangeKey]}
+                                          value={draft.mijoz_idMin}
                                           onChangeText={(value) =>
-                                            update(rangeKey, value)
+                                            update("mijoz_idMin", value)
                                           }
-                                          placeholder={
-                                            suffix === "Min" ? "Dan" : "Gacha"
-                                          }
-                                          accessibilityLabel={`${field.label}: ${suffix === "Min" ? "dan" : "gacha"}`}
-                                          keyboardType="decimal-pad"
-                                          maxLength={20}
+                                          placeholder="Dan"
+                                          accessibilityLabel="Mijoz raqami: dan"
+                                          keyboardType="number-pad"
+                                          maxLength={15}
                                         />
-                                      );
-                                    })}
+                                        <TextInput
+                                          style={[
+                                            styles.input,
+                                            styles.rangeInput,
+                                          ]}
+                                          value={draft.mijoz_idMax}
+                                          onChangeText={(value) =>
+                                            update("mijoz_idMax", value)
+                                          }
+                                          placeholder="Gacha"
+                                          accessibilityLabel="Mijoz raqami: gacha"
+                                          keyboardType="number-pad"
+                                          maxLength={15}
+                                        />
+                                      </View>
+                                    </View>
+                                  );
+                                const field = filterFields.find(
+                                  (item) => item.key === key,
+                                )!;
+                                return (
+                                  <View key={key}>
+                                    <Text style={styles.label}>
+                                      {field.label}
+                                    </Text>
+                                    <TextInput
+                                      style={styles.input}
+                                      value={draft[key]}
+                                      onChangeText={(value) =>
+                                        update(key, value)
+                                      }
+                                      placeholder={
+                                        key === "paymentMonth"
+                                          ? "YYYY-MM"
+                                          : key.endsWith("From") ||
+                                              key.endsWith("To")
+                                            ? "YYYY-MM-DD"
+                                            : field.label
+                                      }
+                                      keyboardType={field.keyboard}
+                                      maxLength={
+                                        key === "paymentMonth"
+                                          ? 7
+                                          : key.endsWith("From") ||
+                                              key.endsWith("To")
+                                            ? 10
+                                            : 100
+                                      }
+                                      autoCapitalize="none"
+                                    />
                                   </View>
-                                </View>
-                              );
-                            })}
-                            {(group.choices ?? []).map((key) => {
-                              const choice = choices.find(
-                                (item) => item.key === key,
-                              )!;
-                              return (
-                                <View key={key}>
-                                  <Text style={styles.label}>
-                                    {choice.label}
-                                  </Text>
-                                  <View style={styles.options}>
-                                    {choice.options.map((item) => (
-                                      <Choice
-                                        key={item.value}
-                                        title={item.label}
-                                        selected={draft[key] === item.value}
-                                        onPress={() => update(key, item.value)}
-                                      />
-                                    ))}
+                                );
+                              })}
+                              {(group.numbers ?? []).map((key) => {
+                                const field = numericFields.find(
+                                  (item) => item.key === key,
+                                )!;
+                                return (
+                                  <View key={key}>
+                                    <Text style={styles.label}>
+                                      {field.label}
+                                    </Text>
+                                    <TextInput
+                                      style={styles.input}
+                                      value={draft[key]}
+                                      onChangeText={(value) =>
+                                        update(key, value)
+                                      }
+                                      placeholder="Aniq qiymat"
+                                      keyboardType="decimal-pad"
+                                      maxLength={20}
+                                    />
+                                    <View style={styles.rangeRow}>
+                                      {(["Min", "Max"] as const).map(
+                                        (suffix) => {
+                                          const rangeKey: NumericFilterKey = `${key}${suffix}`;
+                                          return (
+                                            <TextInput
+                                              key={suffix}
+                                              style={[
+                                                styles.input,
+                                                styles.rangeInput,
+                                              ]}
+                                              value={draft[rangeKey]}
+                                              onChangeText={(value) =>
+                                                update(rangeKey, value)
+                                              }
+                                              placeholder={
+                                                suffix === "Min"
+                                                  ? "Dan"
+                                                  : "Gacha"
+                                              }
+                                              accessibilityLabel={`${field.label}: ${suffix === "Min" ? "dan" : "gacha"}`}
+                                              keyboardType="decimal-pad"
+                                              maxLength={20}
+                                            />
+                                          );
+                                        },
+                                      )}
+                                    </View>
                                   </View>
-                                </View>
-                              );
-                            })}
-                          </>
-                        )}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
+                                );
+                              })}
+                              {(group.choices ?? []).map((key) => {
+                                const choice = choices.find(
+                                  (item) => item.key === key,
+                                )!;
+                                return (
+                                  <View key={key}>
+                                    <Text style={styles.label}>
+                                      {choice.label}
+                                    </Text>
+                                    <View style={styles.options}>
+                                      {choice.options.map((item) => (
+                                        <Choice
+                                          key={item.value}
+                                          title={item.label}
+                                          selected={draft[key] === item.value}
+                                          onPress={() =>
+                                            update(key, item.value)
+                                          }
+                                        />
+                                      ))}
+                                    </View>
+                                  </View>
+                                );
+                              })}
+                            </>
+                          )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
           </View>
         )}
         {!locationPoint && !!filterError && (
@@ -890,13 +936,15 @@ export default function CustomerListPage() {
             {filterError}
           </Text>
         )}
-        {!locationPoint && <Pressable
-          style={styles.clearButton}
-          onPress={clearFilters}
-          accessibilityRole="button"
-        >
-          <Text style={styles.link}>Filtrlarni tozalash</Text>
-        </Pressable>}
+        {!locationPoint && (
+          <Pressable
+            style={styles.clearButton}
+            onPress={clearFilters}
+            accessibilityRole="button"
+          >
+            <Text style={styles.link}>Filtrlarni tozalash</Text>
+          </Pressable>
+        )}
       </View>
       {!loading && (
         <View style={styles.summaryRow}>
@@ -923,102 +971,185 @@ export default function CustomerListPage() {
 
   return (
     <View style={styles.screen}>
-    <View style={[styles.fixedHeader, { paddingTop: insets.top }]}>
-      <Pressable
-        onPress={() => router.back()}
-        style={styles.back}
-        accessibilityRole="button"
-        accessibilityLabel="Orqaga qaytish"
-      >
-        <Text style={styles.link}>‹ Orqaga</Text>
-      </Pressable>
-    </View>
-    <FlatList
-      key={page}
-      style={styles.list}
-      refreshControl={<PullRefreshControl refreshing={loading} onRefresh={() => { void load(); }} />}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      data={loading ? [] : locationPoint ? rows.slice((page - 1) * pageSize, page * pageSize) : rows}
-      keyExtractor={(item) => String(item.mijoz_id)}
-      ListHeaderComponent={header}
-      renderItem={({ item }) => {
-        const { percent, tone } = getCustomerProgress(item);
-        return (
+      <View style={[styles.fixedHeader, { paddingTop: insets.top }]}>
         <Pressable
-          style={[styles.customerCard, { backgroundColor: tone.background, borderColor: tone.track }]}
-          onPress={() =>
-            router.push({
-              pathname: "/customers/detail",
-              params: { mijoz_id: String(item.mijoz_id) },
-            } as Href)
-          }
+          onPress={() => router.back()}
+          style={styles.back}
           accessibilityRole="button"
-          accessibilityLabel={`${item.name} mijozining ma'lumotlarini ko'rish`}
+          accessibilityLabel="Orqaga qaytish"
         >
-          {"distanceKm" in item ? <>
-            <View style={styles.customerTop}>
-              <Text style={styles.customerName}>{item.name}</Text>
-              <Text style={styles.distanceBadge}>{formatDistance(item.distanceMeters / 1000)}</Text>
-              <View style={styles.viewIcon}>
-                <SymbolView name={{ ios: "eye", android: "visibility", web: "visibility" }} size={20} tintColor="#1677D2" />
-              </View>
-            </View>
-            <Text style={styles.customerMeta}>Mijoz raqami: {item.mijoz_id}</Text>
-            <Text style={styles.customerMeta}>{item.phoneNumber}</Text>
-            {!!item.address && <Text style={styles.customerMeta}>{item.address}</Text>}
-            {!!item.addPhoneNumber && <Text style={styles.customerMeta}>Qo‘shimcha telefon: {item.addPhoneNumber}</Text>}
-          </> : <>
-          <View style={styles.customerTop}>
-            <Text style={styles.customerName}>{item.name}</Text>
-            <View style={styles.customerTopActions}>
-              <Text style={[styles.badge, { color: tone.textColor, backgroundColor: tone.track }]}>
-                {item.remainingBalance > 0 ? "Qarzi bor" : "To'langan"}
-              </Text>
-              <View style={styles.viewIcon}>
-                <SymbolView name={{ ios: "eye", android: "visibility", web: "visibility" }} size={20} tintColor="#1677D2" />
-              </View>
-            </View>
-          </View>
-          <Text style={styles.customerMeta}>Mijoz raqami: {item.mijoz_id}</Text>
-          <Text style={styles.customerMeta}>
-            {item.phoneNumber} · {item.productName}
-          </Text>
-          {!!item.address && <Text style={styles.customerMeta}>{item.address}</Text>}
-          </>}
-          <Text style={[styles.customerAmount, { color: tone.textColor }]}>
-            Qolgan qarz: {formatMoney(item.remainingBalance)}
-          </Text>
-          <Text style={styles.amountWords}>{formatMoneyWithUnits(item.remainingBalance, true)}</Text>
-          <View style={styles.customerProgressRow}>
-            <View
-              style={[styles.customerProgressTrack, { backgroundColor: tone.track }]}
-              accessibilityRole="progressbar"
-              accessibilityLabel="To‘langan ulush"
-              accessibilityValue={{ min: 0, max: 100, now: percent }}
-            >
-              <View style={[styles.customerProgressFill, { width: `${percent}%`, backgroundColor: tone.fill }]} />
-            </View>
-            <Text style={[styles.customerProgressText, { color: tone.textColor }]}>{percent}%</Text>
-          </View>
-          <Text style={styles.customerMeta}>{formatDate(item.createdAt)}</Text>
+          <Text style={styles.link}>‹ Orqaga</Text>
         </Pressable>
-        );
-      }}
-      ListEmptyComponent={
-        !loading && !checking && !error ? (
-          <Text style={styles.empty}>{locationPoint ? "Bu masofada mijoz topilmadi." : "Mijoz topilmadi."}</Text>
-        ) : null
-      }
-      ListFooterComponent={!loading && !checking && !error ? (
-        <ListPagination
-          page={page}
-          limit={pageSize}
-          total={locationPoint ? rows.length : total}
-          onPageChange={setPage}
-        />
-      ) : null}
-    />
+      </View>
+      <FlatList
+        key={page}
+        style={styles.list}
+        refreshControl={
+          <PullRefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              void load();
+            }}
+          />
+        }
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        data={
+          loading
+            ? []
+            : locationPoint
+              ? rows.slice((page - 1) * pageSize, page * pageSize)
+              : rows
+        }
+        keyExtractor={(item) => String(item.mijoz_id)}
+        ListHeaderComponent={header}
+        renderItem={({ item }) => {
+          const { percent, tone } = getCustomerProgress(item);
+          return (
+            <Pressable
+              style={[
+                styles.customerCard,
+                { backgroundColor: tone.background, borderColor: tone.track },
+              ]}
+              onPress={() =>
+                router.push({
+                  pathname: "/customers/detail",
+                  params: { mijoz_id: String(item.mijoz_id) },
+                } as Href)
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name} mijozining ma'lumotlarini ko'rish`}
+            >
+              {"distanceKm" in item ? (
+                <>
+                  <View style={styles.customerTop}>
+                    <Text style={styles.customerName}>{item.name}</Text>
+                    <Text style={styles.distanceBadge}>
+                      {formatDistance(item.distanceMeters / 1000)}
+                    </Text>
+                    <View style={styles.viewIcon}>
+                      <SymbolView
+                        name={{
+                          ios: "eye",
+                          android: "visibility",
+                          web: "visibility",
+                        }}
+                        size={20}
+                        tintColor="#1677D2"
+                      />
+                    </View>
+                  </View>
+                  <Text style={styles.customerMeta}>
+                    Mijoz raqami: {item.mijoz_id}
+                  </Text>
+                  <Text style={styles.customerMeta}>{item.phoneNumber}</Text>
+                  {!!item.address && (
+                    <Text style={styles.customerMeta}>{item.address}</Text>
+                  )}
+                  {!!item.addPhoneNumber && (
+                    <Text style={styles.customerMeta}>
+                      Qo'shimcha telefon: {item.addPhoneNumber}
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <>
+                  <View style={styles.customerTop}>
+                    <Text style={styles.customerName}>{item.name}</Text>
+                    <View style={styles.customerTopActions}>
+                      <Text
+                        style={[
+                          styles.badge,
+                          {
+                            color: tone.textColor,
+                            backgroundColor: tone.track,
+                          },
+                        ]}
+                      >
+                        {item.remainingBalance > 0 ? "Qarzi bor" : "To'langan"}
+                      </Text>
+                      <View style={styles.viewIcon}>
+                        <SymbolView
+                          name={{
+                            ios: "eye",
+                            android: "visibility",
+                            web: "visibility",
+                          }}
+                          size={20}
+                          tintColor="#1677D2"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={styles.customerMeta}>
+                    Mijoz raqami: {item.mijoz_id}
+                  </Text>
+                  <Text style={styles.customerMeta}>
+                    {item.phoneNumber} · {item.productName}
+                  </Text>
+                  {!!item.address && (
+                    <Text style={styles.customerMeta}>{item.address}</Text>
+                  )}
+                </>
+              )}
+              <Text style={[styles.customerAmount, { color: tone.textColor }]}>
+                Qolgan qarz: {formatMoney(item.remainingBalance)}
+              </Text>
+              <Text style={styles.amountWords}>
+                {formatMoneyWithUnits(item.remainingBalance, true)}
+              </Text>
+              <View style={styles.customerProgressRow}>
+                <View
+                  style={[
+                    styles.customerProgressTrack,
+                    { backgroundColor: tone.track },
+                  ]}
+                  accessibilityRole="progressbar"
+                  accessibilityLabel="To'langan ulush"
+                  accessibilityValue={{ min: 0, max: 100, now: percent }}
+                >
+                  <View
+                    style={[
+                      styles.customerProgressFill,
+                      { width: `${percent}%`, backgroundColor: tone.fill },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.customerProgressText,
+                    { color: tone.textColor },
+                  ]}
+                >
+                  {percent}%
+                </Text>
+              </View>
+              <Text style={styles.customerMeta}>
+                {formatDate(item.createdAt)}
+              </Text>
+            </Pressable>
+          );
+        }}
+        ListEmptyComponent={
+          !loading && !checking && !error ? (
+            <Text style={styles.empty}>
+              {locationPoint
+                ? "Bu masofada mijoz topilmadi."
+                : "Mijoz topilmadi."}
+            </Text>
+          ) : null
+        }
+        ListFooterComponent={
+          !loading && !checking && !error ? (
+            <ListPagination
+              page={page}
+              limit={pageSize}
+              total={locationPoint ? rows.length : total}
+              onPageChange={setPage}
+            />
+          ) : null
+        }
+      />
     </View>
   );
 }
@@ -1048,7 +1179,12 @@ function Choice({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
-  fixedHeader: { paddingHorizontal: 18, backgroundColor: "#F6F8FB", borderBottomWidth: 1, borderBottomColor: "#E8EDF3" },
+  fixedHeader: {
+    paddingHorizontal: 18,
+    backgroundColor: "#F6F8FB",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E8EDF3",
+  },
   list: { flex: 1 },
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 40 },
   headerActions: {
@@ -1208,10 +1344,25 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   amountWords: { color: "#627184", fontSize: 12, marginTop: 4 },
-  customerProgressRow: { flexDirection: "row", alignItems: "center", gap: 9, marginTop: 9 },
-  customerProgressTrack: { flex: 1, height: 7, borderRadius: 4, overflow: "hidden" },
+  customerProgressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginTop: 9,
+  },
+  customerProgressTrack: {
+    flex: 1,
+    height: 7,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
   customerProgressFill: { height: "100%", borderRadius: 4 },
-  customerProgressText: { minWidth: 32, fontSize: 12, fontWeight: "700", textAlign: "right" },
+  customerProgressText: {
+    minWidth: 32,
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "right",
+  },
   badge: {
     color: "#B76517",
     backgroundColor: "#FFF2E4",
@@ -1223,7 +1374,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   badgePaid: { color: "#16865A", backgroundColor: "#E8F7F0" },
-  distanceBadge: { color: "#1677D2", backgroundColor: "#EAF4FF", borderRadius: 8, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 5, fontSize: 12, fontWeight: "700" },
+  distanceBadge: {
+    color: "#1677D2",
+    backgroundColor: "#EAF4FF",
+    borderRadius: 8,
+    overflow: "hidden",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    fontSize: 12,
+    fontWeight: "700",
+  },
   loading: { alignItems: "center", paddingVertical: 18 },
   hint: { color: "#627184", fontSize: 13, marginTop: 6 },
   empty: {
