@@ -88,6 +88,12 @@ function monthLabel(month: string) {
   return `${months[number - 1]} ${year}`;
 }
 
+function previousDay(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - 1);
+  return value.toISOString().slice(0, 10);
+}
+
 function money(value: number) {
   return `${new Intl.NumberFormat("en-US").format(value).replace(/,/g, " ")} so'm`;
 }
@@ -573,13 +579,26 @@ function CollectionCard({
 export default function DashboardStats({
   user,
   refreshKey,
+  collectionView,
+  onRefreshComplete,
 }: {
   user: User;
   refreshKey: number;
+  collectionView?: "today" | "history";
+  onRefreshComplete?: () => void;
 }) {
+  const collectionHome = collectionView === "today";
+  const collectionsOnly = collectionView !== undefined;
   const admin = user.role === "super_admin" || user.role === "org_admin";
   const [month, setMonth] = useState(() => tashkentToday().slice(0, 7));
   const [date, setDate] = useState(tashkentToday);
+  const [homeToday, setHomeToday] = useState(tashkentToday);
+  const [homePeriod, setHomePeriod] = useState<"today" | "yesterday">("today");
+  const selectedDate = collectionHome
+    ? homePeriod === "today" ? homeToday : previousDay(homeToday)
+    : date;
+  const selectedMonth = collectionHome ? selectedDate.slice(0, 7) : month;
+  const homeTitle = homePeriod === "today" ? "Bugungi yig'imlar" : "Kechagi yig'imlar";
   const [createdBy, setCreatedBy] = useState("");
   const [regionId, setRegionId] = useState("");
   const [users, setUsers] = useState<User[]>([]);
@@ -591,6 +610,16 @@ export default function DashboardStats({
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [controlsOpen, setControlsOpen] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    if (!collectionHome) return;
+    const updateToday = () => {
+      setHomeToday(tashkentToday());
+    };
+    updateToday();
+    const timer = setInterval(updateToday, 60000);
+    return () => clearInterval(timer);
+  }, [collectionHome]));
 
   useEffect(() => {
     if (!admin) return;
@@ -632,7 +661,7 @@ export default function DashboardStats({
           const token = await getStoredToken();
           if (!token) throw new Error("Sessiya tugadi. Qayta kiring.");
           const headers = { Authorization: `Bearer ${token}` };
-          const base = `month=${encodeURIComponent(month)}&date=${encodeURIComponent(date)}`;
+          const base = `month=${encodeURIComponent(selectedMonth)}&date=${encodeURIComponent(selectedDate)}`;
           const region =
             admin && regionId
               ? `&regionId=${encodeURIComponent(regionId)}`
@@ -646,7 +675,7 @@ export default function DashboardStats({
               ? `&receivedBy=${encodeURIComponent(createdBy)}`
               : "";
           const [nextSales, nextCollections] = await Promise.all([
-            apiRequest<SalesStats>(
+            collectionsOnly ? Promise.resolve(null) : apiRequest<SalesStats>(
               `/dashboard/sales?${base}${region}${seller}`,
               { headers },
             ),
@@ -665,7 +694,10 @@ export default function DashboardStats({
               cause instanceof Error ? cause.message : "Statistika yuklanmadi.",
             );
         } finally {
-          if (active) setLoading(false);
+          if (active) {
+            setLoading(false);
+            onRefreshComplete?.();
+          }
         }
       }
       void load();
@@ -676,13 +708,15 @@ export default function DashboardStats({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       admin,
+      collectionsOnly,
       createdBy,
-      date,
-      month,
+      selectedDate,
+      selectedMonth,
       regionId,
       refreshKey,
       retryKey,
       user.id,
+      onRefreshComplete,
     ]),
   );
 
@@ -721,7 +755,7 @@ export default function DashboardStats({
     router.push({
       pathname: "/dashboard-collection-payments",
       params: {
-        date,
+        date: selectedDate,
         category,
         ...(admin && createdBy ? { receivedBy: createdBy } : {}),
         ...(admin && regionId ? { regionId } : {}),
@@ -809,13 +843,14 @@ export default function DashboardStats({
           </Text>
         </View>
       </View>
+      {!collectionHome && <>
       <CollectionCard
         title="Jami qabul qilingan"
         value={collections.allTime}
         tint="#EEF3FF"
       />
       <CollectionCard
-        title="Bu oy qabul qilingan"
+        title={collectionsOnly ? `${monthLabel(month)} — qabul qilingan` : "Bu oy qabul qilingan"}
         value={collections.month}
         tint="#EBF8F4"
         paidBreakdown={monthBreakdownMatches ? monthPaid : undefined}
@@ -825,8 +860,9 @@ export default function DashboardStats({
             : undefined
         }
       />
+      </>}
       <CollectionCard
-        title="Bugun qabul qilingan"
+        title={collectionHome ? homeTitle : date === tashkentToday() ? "Bugun qabul qilingan" : `${formatUzDate(date)} — qabul qilingan`}
         value={collections.today}
         tint="#FFF2E9"
         onOpenPayments={openTodayCollections}
@@ -845,7 +881,7 @@ export default function DashboardStats({
       <View style={styles.headingRow}>
         <View style={styles.headingText}>
           <Text style={styles.eyebrow}>DASHBOARD</Text>
-          <Text style={styles.heading}>Statistika</Text>
+          <Text style={styles.heading}>{collectionHome ? homeTitle : collectionsOnly ? "Yig'ilgan pullar" : "Statistika"}</Text>
         </View>
         <Pressable
           onPress={() => setRetryKey((current) => current + 1)}
@@ -857,12 +893,44 @@ export default function DashboardStats({
         </Pressable>
       </View>
       <Text style={styles.subtitle}>
-        {admin
+        {collectionsOnly
+          ? collectionHome ? formatUzDate(selectedDate) : "Barcha davrlardagi yig'imlar va kunlik hisobotlar"
+          : admin
           ? "Umumiy savdo va tushum"
           : "Sizning savdolaringiz va qabul qilgan pullaringiz"}
       </Text>
 
-      <Pressable
+      {collectionHome && (
+        <View style={styles.homeCollectionControls}>
+          <View style={styles.homePeriodRow}>
+            {([
+              { id: "today", label: "Bugungi yig'imlar" },
+              { id: "yesterday", label: "Kechagi yig'imlar" },
+            ] as const).map((period) => (
+              <Pressable
+                key={period.id}
+                style={[styles.homePeriodButton, homePeriod === period.id && styles.homePeriodSelected]}
+                onPress={() => setHomePeriod(period.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: homePeriod === period.id }}
+              >
+                <Text style={[styles.homePeriodText, homePeriod === period.id && styles.homePeriodTextSelected]}>
+                  {period.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable
+            style={styles.allCollectionsButton}
+            onPress={() => router.push("/collected-money")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.allCollectionsText}>{"Barcha yig'ilgan pullar"} ›</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {!collectionHome && <Pressable
         style={styles.controlsToggle}
         onPress={() => setControlsOpen((current) => !current)}
         accessibilityRole="button"
@@ -880,7 +948,7 @@ export default function DashboardStats({
           </Text>
         </View>
         <Text style={styles.controlsArrow}>{controlsOpen ? "⌃" : "⌄"}</Text>
-      </Pressable>
+      </Pressable>}
 
       {controlsOpen && admin && (
         <View style={styles.filterCard}>
@@ -943,11 +1011,13 @@ export default function DashboardStats({
           </Pressable>
         </View>
       )}
-      {loading && !sales && (
+      {(collectionHome ? collections?.today.date !== selectedDate && !error : loading && !sales && !collections) && (
         <Text style={styles.loadingText}>Statistika yuklanmoqda...</Text>
       )}
 
-      {user.role === "yiguvchi" ? (
+      {collectionsOnly ? (
+        (!collectionHome || collections?.today.date === selectedDate) && collectionSection
+      ) : user.role === "yiguvchi" ? (
         <>
           {collectionSection}
           {salesSection}
@@ -964,6 +1034,32 @@ export default function DashboardStats({
 
 const styles = StyleSheet.create({
   container: { marginBottom: 32 },
+  homeCollectionControls: { gap: 10, marginBottom: 18 },
+  homePeriodRow: { flexDirection: "row", gap: 8 },
+  homePeriodButton: {
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#DAE9E2",
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  homePeriodSelected: { backgroundColor: "#188064", borderColor: "#188064" },
+  homePeriodText: { color: "#188064", fontSize: 13, fontWeight: "700", textAlign: "center" },
+  homePeriodTextSelected: { color: "#FFFFFF" },
+  allCollectionsButton: {
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: "#E3F5EE",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 12,
+  },
+  allCollectionsText: { color: "#188064", fontSize: 14, fontWeight: "700" },
   headingRow: {
     flexDirection: "row",
     alignItems: "center",

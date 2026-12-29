@@ -2,7 +2,7 @@ import { apiRequest } from "./api";
 import { tashkentToday } from "./dailyPlans";
 
 export type SellerSalesFilters = {
-  period: "today" | "date" | "range";
+  period: "all" | "today" | "yesterday" | "date" | "range";
   date: string;
   from: string;
   to: string;
@@ -29,8 +29,14 @@ export type SellerSalesReport = {
 
 export function sellerSalesPath(filters: SellerSalesFilters) {
   const query = new URLSearchParams({ page: String(filters.page), limit: "20" });
-  if (filters.period !== "range") query.set("date", filters.period === "today" ? tashkentToday() : filters.date);
-  else {
+  // The report API returns all time when no date bounds are supplied.
+  if (filters.period === "yesterday") {
+    const yesterday = new Date(`${tashkentToday()}T00:00:00Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    query.set("date", yesterday.toISOString().slice(0, 10));
+  } else if (filters.period === "today" || filters.period === "date") {
+    query.set("date", filters.period === "today" ? tashkentToday() : filters.date);
+  } else if (filters.period === "range") {
     query.set("from", filters.from);
     query.set("to", filters.to);
   }

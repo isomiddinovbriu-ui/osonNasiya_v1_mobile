@@ -16,10 +16,10 @@ import { getStoredToken } from "./session";
 
 type Option = { id: string; name: string; universalId?: string };
 
-function initialFilters(): SellerSalesFilters {
+function initialFilters(reports = false): SellerSalesFilters {
   const today = tashkentToday();
   return {
-    period: "today",
+    period: reports ? "all" : "today",
     date: today,
     from: today,
     to: today,
@@ -179,11 +179,15 @@ function CatalogPicker({
 export default function SellerSales({
   refreshKey,
   onSessionExpired,
+  reports = false,
+  onRefreshComplete,
 }: {
   refreshKey: number;
   onSessionExpired: () => Promise<void>;
+  reports?: boolean;
+  onRefreshComplete?: () => void;
 }) {
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState(() => initialFilters(reports));
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     filters: SellerSalesFilters;
@@ -198,7 +202,10 @@ export default function SellerSales({
     useCallback(() => {
       void refreshKey;
       void attempt;
-      if (invalidRange) return;
+      if (invalidRange) {
+        onRefreshComplete?.();
+        return;
+      }
       let active = true;
       setLoading(true);
       setResult(null);
@@ -223,13 +230,16 @@ export default function SellerSales({
                 cause instanceof Error ? cause.message : "Savdolar yuklanmadi.",
             });
         } finally {
-          if (active) setLoading(false);
+          if (active) {
+            setLoading(false);
+            onRefreshComplete?.();
+          }
         }
       })();
       return () => {
         active = false;
       };
-    }, [filters, refreshKey, attempt, invalidRange, onSessionExpired]),
+    }, [filters, refreshKey, attempt, invalidRange, onSessionExpired, onRefreshComplete]),
   );
 
   function change(patch: Partial<SellerSalesFilters>) {
@@ -256,34 +266,89 @@ export default function SellerSales({
         ? presets.find((item) => item.date === filters.date)
         : undefined;
   const periodLabel =
-    filters.period === "today"
-      ? "Bugungi sotuvlar"
-      : filters.period === "date"
-        ? formatUzDate(filters.date)
-        : `${formatUzDate(filters.from)} — ${formatUzDate(filters.to)}`;
+    filters.period === "all"
+      ? "Barcha davr"
+      : filters.period === "today"
+        ? "Bugungi sotuvlar"
+        : filters.period === "date"
+          ? formatUzDate(filters.date)
+          : `${formatUzDate(filters.from)} — ${formatUzDate(filters.to)}`;
+  const yesterdaySelected = !reports && filters.period === "yesterday";
+  const dayLabel = yesterdaySelected ? "Kechagi" : "Bugungi";
+  const selectedDate = yesterdaySelected ? presets[1].date : today;
+  const useFilteredTotals = reports || yesterdaySelected;
+  const total = useFilteredTotals ? data?.meta.total : data?.meta.todayTotal;
+  const soldAmount = useFilteredTotals ? data?.meta.soldAmount : data?.meta.todaySoldAmount;
+  const downPaymentAmount = useFilteredTotals
+    ? data?.meta.downPaymentAmount
+    : data?.meta.todayDownPaymentAmount;
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Mening savdolarim</Text>
-      <Text style={styles.hint}>
-        Sana bo'yicha savdolar va shartnoma summalari
+      <Text style={styles.title}>
+        {reports ? "Savdo hisobotlari" : `${dayLabel} savdolarim`}
       </Text>
-      <Pressable
-        style={styles.filterToggle}
-        onPress={() => setFiltersOpen((current) => !current)}
-        accessibilityRole="button"
-        accessibilityLabel="Sotuv filtrlarini ochish yoki yopish"
-        accessibilityState={{ expanded: filtersOpen }}
-      >
-        <View style={styles.filterHeading}>
-          <Text style={styles.period}>{periodLabel}</Text>
-          <Text style={styles.hint}>
-            {filtersOpen ? "Filtrlarni yopish" : "Sana va filtrlarni tanlash"}
-            {filters.groupId || filters.productId ? " · Filtr faol" : ""}
-          </Text>
+      {!reports && (
+        <View style={styles.tabs}>
+          {([
+            { period: "today", label: "Bugungi savdolar" },
+            { period: "yesterday", label: "Kechagi savdolar" },
+          ] as const).map((item) => {
+            const selected = filters.period === item.period;
+            return (
+              <Pressable
+                key={item.period}
+                style={[styles.tab, styles.dayTab, selected && styles.selectedTab]}
+                onPress={() => {
+                  if (!selected) change({ period: item.period });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.tabText, selected && styles.selectedText]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
-        <Text style={styles.link}>{filtersOpen ? "⌃" : "⌄"}</Text>
-      </Pressable>
-      {filtersOpen && (
+      )}
+      {!reports && (
+        <Pressable
+          style={[styles.listButton, styles.allSalesButton]}
+          onPress={() => router.push("/seller-reports")}
+          accessibilityRole="button"
+          accessibilityLabel="Barcha savdolarim"
+        >
+          <Text style={[styles.listButtonText, styles.allSalesButtonText]}>
+            Barcha savdolarim ›
+          </Text>
+        </Pressable>
+      )}
+      <Text style={styles.hint}>
+        {reports
+          ? "Barcha savdolaringiz, shartnoma summalari va boshlang'ich to'lovlar"
+          : `${dayLabel} savdolar va boshlang'ich to'lovlar · Toshkent vaqti`}
+      </Text>
+      {reports && (
+        <Pressable
+          style={styles.filterToggle}
+          onPress={() => setFiltersOpen((current) => !current)}
+          accessibilityRole="button"
+          accessibilityLabel="Sotuv filtrlarini ochish yoki yopish"
+          accessibilityState={{ expanded: filtersOpen }}
+        >
+          <View style={styles.filterHeading}>
+            <Text style={styles.period}>{periodLabel}</Text>
+            <Text style={styles.hint}>
+              {filtersOpen ? "Filtrlarni yopish" : "Sana va filtrlarni tanlash"}
+              {filters.groupId || filters.productId ? " · Filtr faol" : ""}
+            </Text>
+          </View>
+          <Text style={styles.link}>{filtersOpen ? "⌃" : "⌄"}</Text>
+        </Pressable>
+      )}
+      {reports && filtersOpen && (
         <View style={styles.card}>
           <View style={styles.presetRow}>
             {presets.map((item) => (
@@ -321,13 +386,14 @@ export default function SellerSales({
           <View style={styles.tabs}>
             {(
               [
+                { period: "all", label: "Barcha davr" },
                 { period: "date", label: "Boshqa sana" },
                 { period: "range", label: "Sana oralig'i" },
               ] as const
             ).map((item) => {
               const selected =
                 filters.period === item.period &&
-                (item.period === "range" || customDate);
+                (item.period !== "date" || customDate);
               return (
                 <Pressable
                   key={item.period}
@@ -378,7 +444,7 @@ export default function SellerSales({
           )}
           {invalidRange && (
             <Text style={styles.error} accessibilityRole="alert">
-              Boshlanish sanasi tugash sanasidan keyin bo'lmasligi kerak.
+              Boshlanish sanasi tugash sanasidan keyin bo&apos;lmasligi kerak.
             </Text>
           )}
           <CatalogPicker
@@ -405,7 +471,7 @@ export default function SellerSales({
             style={styles.option}
             onPress={() => {
               setCustomDate(false);
-              setFilters(initialFilters());
+              setFilters(initialFilters(reports));
             }}
             accessibilityRole="button"
           >
@@ -414,69 +480,55 @@ export default function SellerSales({
         </View>
       )}
       <View style={styles.summary}>
-        <View style={[styles.stat, styles.todayStat]}>
-          <Text style={styles.label}>Bugungi jami savdolar</Text>
+        <View style={[styles.stat, !reports && styles.todayStat]}>
+          <Text style={styles.label}>
+            {!reports
+              ? `${dayLabel} jami savdolar`
+              : filters.period === "all" ? "Jami savdolar" : "Filtr bo'yicha jami"}
+          </Text>
           <Text style={styles.count}>
-            {data ? `${data.meta.todayTotal} ta` : "—"}
+            {data ? `${total} ta` : "—"}
           </Text>
           <Text style={styles.amount}>
-            {data ? formatMoney(data.meta.todaySoldAmount) : "—"}
+            {soldAmount !== undefined ? formatMoney(soldAmount) : "—"}
           </Text>
           {data && (
             <Text style={styles.hint}>
-              {formatMoneyWithUnits(data.meta.todaySoldAmount, true)}
+              {formatMoneyWithUnits(soldAmount ?? 0, true)}
             </Text>
           )}
           <Text style={styles.hint}>
-            Bugungi barcha savdolaringiz · Filtrdan tashqari
+            {reports ? "Barcha sahifalar bo'yicha" : formatUzDate(selectedDate)}
           </Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.label}>Filtr bo'yicha jami</Text>
-          <Text style={styles.count}>
-            {data ? `${data.meta.total} ta` : "—"}
-          </Text>
-          <Text style={styles.amount}>
-            {data ? formatMoney(data.meta.soldAmount) : "—"}
-          </Text>
-          {data && (
-            <Text style={styles.hint}>
-              {formatMoneyWithUnits(data.meta.soldAmount, true)}
-            </Text>
-          )}
-          <Text style={styles.hint}>Barcha sahifalar bo'yicha</Text>
         </View>
       </View>
       <View style={styles.summary}>
-        <View style={[styles.stat, { backgroundColor: "#E8F5EE" }]}>
-          <Text style={styles.label}>Bugungi boshlang'ich to'lovlar</Text>
-          <Text style={styles.amount}>
-            {data ? formatMoney(data.meta.todayDownPaymentAmount) : "—"}
-          </Text>
-          {data && (
-            <Text style={styles.hint}>
-              {formatMoneyWithUnits(data.meta.todayDownPaymentAmount, true)}
-            </Text>
-          )}
-          <Text style={styles.hint}>Bugungi jami · Filtrdan tashqari</Text>
-        </View>
-        <View style={[styles.stat, { backgroundColor: "#FFF3E3" }]}>
+        <View style={[
+          styles.stat,
+          { backgroundColor: reports ? "#FFF3E3" : "#E8F5EE" },
+        ]}>
           <Text style={styles.label}>
-            Filtr bo'yicha boshlang'ich to'lovlar
+            {!reports
+              ? `${dayLabel} boshlang'ich to'lovlar`
+              : filters.period === "all"
+                ? "Jami boshlang'ich to'lovlar"
+                : "Filtr bo'yicha boshlang'ich to'lovlar"}
           </Text>
           <Text style={styles.amount}>
-            {data ? formatMoney(data.meta.downPaymentAmount) : "—"}
+            {downPaymentAmount !== undefined ? formatMoney(downPaymentAmount) : "—"}
           </Text>
           {data && (
             <Text style={styles.hint}>
-              {formatMoneyWithUnits(data.meta.downPaymentAmount, true)}
+              {formatMoneyWithUnits(downPaymentAmount ?? 0, true)}
             </Text>
           )}
-          <Text style={styles.hint}>Barcha sahifalar bo'yicha</Text>
+          <Text style={styles.hint}>
+            {reports ? "Barcha sahifalar bo'yicha" : formatUzDate(selectedDate)}
+          </Text>
         </View>
       </View>
       <Text style={styles.hint}>
-        Savdo summasi — shartnomalar jami. Boshlang'ich to'lov — savdo
+        Savdo summasi — shartnomalar jami. Boshlang&apos;ich to&apos;lov — savdo
         yaratilgan paytdagi summa.
       </Text>
       {loading && !invalidRange && (
@@ -499,16 +551,18 @@ export default function SellerSales({
           </Pressable>
         </View>
       )}
-      <Pressable
-        style={styles.listButton}
-        onPress={() => router.push("/my-sales")}
-        accessibilityRole="button"
-        accessibilityLabel="Mijozlar ro'yxatini ochish"
-      >
-        <Text style={styles.listButtonText}>
-          O'zimning Mijozlarim ro'yxatini ko'rish ›
-        </Text>
-      </Pressable>
+      {reports && (
+        <Pressable
+          style={styles.listButton}
+          onPress={() => router.push("/my-sales")}
+          accessibilityRole="button"
+          accessibilityLabel="Mijozlar ro'yxatini ochish"
+        >
+          <Text style={styles.listButtonText}>
+            O&apos;zimning Mijozlarim ro&apos;yxatini ko&apos;rish ›
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -523,6 +577,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   listButtonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  allSalesButton: {
+    backgroundColor: "#E8F2FF",
+    borderWidth: 1,
+    borderColor: "#C9DFFD",
+  },
+  allSalesButtonText: { color: "#1967B3" },
   container: { gap: 12, marginTop: 20 },
   title: { fontSize: 21, fontWeight: "800", color: "#172536" },
   hint: { fontSize: 12, color: "#627184", lineHeight: 18 },
@@ -547,6 +607,7 @@ const styles = StyleSheet.create({
   },
   filterHeading: { flex: 1, gap: 4 },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  dayTab: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
   presetRow: { flexDirection: "row", gap: 4 },
   presetTab: { flex: 1, paddingHorizontal: 4, alignItems: "center" },
   presetText: { fontSize: 11, textAlign: "center" },

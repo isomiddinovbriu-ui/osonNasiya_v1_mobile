@@ -716,6 +716,15 @@ export default function App() {
       ...(user.role === "sotuvchi"
         ? [
             {
+              title: "Barcha savdolar",
+              href: "/seller-reports" as Href,
+              icon: {
+                ios: "chart.bar.fill",
+                android: "bar_chart",
+                web: "bar_chart",
+              } as const,
+            },
+            {
               title: "Yangi mijoz",
               href: "/customers/new" as Href,
               icon: {
@@ -752,6 +761,15 @@ export default function App() {
         : []),
       ...(user.role === "yiguvchi"
         ? [
+            {
+              title: "Yig'ilgan pullar",
+              href: "/collected-money" as Href,
+              icon: {
+                ios: "banknote",
+                android: "account_balance_wallet",
+                web: "account_balance_wallet",
+              } as const,
+            },
             {
               title: "Qarzlarni undirish",
               href: "/sales" as Href,
@@ -1369,7 +1387,11 @@ export default function App() {
                 />
               )}
               {user.role !== "product_creator" && user.role !== "sotuvchi" && (
-                <DashboardStats user={user} refreshKey={dashboardRefreshKey} />
+                <DashboardStats
+                  user={user}
+                  refreshKey={dashboardRefreshKey}
+                  collectionView={user.role === "yiguvchi" ? "today" : undefined}
+                />
               )}
             </ScrollView>
             <View
