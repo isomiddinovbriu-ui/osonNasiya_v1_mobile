@@ -5,53 +5,54 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-    BackHandler,
-    Keyboard,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  BackHandler,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AllocationEditor, {
-    AllocationSummary,
-    usePaymentSchedule,
+  AllocationSummary,
+  usePaymentSchedule,
 } from "./AllocationEditor";
 import { ApiError, apiRequest, getAuthSession, type User } from "./api";
 import { assignmentChoices, type AssignmentChoice } from "./assignments";
 import AssignmentSelection from "./AssignmentSelection";
 import { getCustomerProgress } from "./customerProgress";
 import {
-    formatDate,
-    formatMoney,
-    validPaymentMonth,
-    type Customer,
-    type CustomerPayment,
-    type PaymentMethod,
+  formatDate,
+  formatMoney,
+  validPaymentMonth,
+  type Customer,
+  type CustomerPayment,
+  type PaymentMethod,
 } from "./customers";
 import CustomerSchedule from "./CustomerSchedule";
 import { getDailyPlans, isObjectId } from "./dailyPlans";
 import { SuccessToast } from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
+import ManualAllocationBalance from "./ManualAllocationBalance";
 import { formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
 import {
-    emptyAllocation,
-    requireApprovedAllocation,
+  emptyAllocation,
+  requireApprovedAllocation,
 } from "./paymentAllocation";
 import PaymentContext from "./PaymentContext";
 import PaymentEditModal from "./PaymentEditModal";
 import PaymentMethodFields, { ProviderIcon } from "./PaymentMethodFields";
 import {
-    fullCardForLast4,
-    paymentDetailsError,
-    paymentExtraFields,
-    usePaymentOptions,
+  fullCardForLast4,
+  paymentDetailsError,
+  paymentExtraFields,
+  usePaymentOptions,
 } from "./paymentOptions";
 import { formatPhoneNumber } from "./phoneInput";
 import { PullRefreshControl } from "./PullRefresh";
@@ -141,8 +142,7 @@ async function resolveDetailNames(
       if (name) userNames[user.id] = name;
     }
   }
-  const currentUserName =
-    currentUser.name.trim() || currentUser.login.trim();
+  const currentUserName = currentUser.name.trim() || currentUser.login.trim();
   if (currentUserName) userNames[currentUser.id] = currentUserName;
   const categoryList =
     categories.status === "fulfilled" ? categories.value.categories : [];
@@ -830,6 +830,11 @@ export default function CustomerDetailPage({
             </Pressable>
           )}
         </View>
+        {paymentsOnly && customer && !loading && paymentStep === 2 && allocation.mode === "manual" && (
+          <View style={styles.fixedAllocationBalance}>
+            <ManualAllocationBalance compact amount={parseMoney(amount) ?? 0} amounts={allocation.amounts} />
+          </View>
+        )}
         <ScrollView
           ref={scrollRef}
           style={styles.screen}
@@ -1194,8 +1199,7 @@ export default function CustomerDetailPage({
                       </View>
                       <View
                         onLayout={(event) => {
-                          scheduleSectionY.current =
-                            event.nativeEvent.layout.y;
+                          scheduleSectionY.current = event.nativeEvent.layout.y;
                         }}
                       >
                         <AllocationEditor state={scheduleState} />
@@ -1468,8 +1472,7 @@ export default function CustomerDetailPage({
                                       role === "super_admin" ||
                                       (role === "yiguvchi" &&
                                         !!payment.dailyPlanId &&
-                                        (payment.receivedBy ===
-                                          currentUserId ||
+                                        (payment.receivedBy === currentUserId ||
                                           ownedPlanIds.includes(
                                             payment.dailyPlanId,
                                           )))) && (
@@ -1583,10 +1586,10 @@ export default function CustomerDetailPage({
                           Istalgan vaqtda, qolgan qarzgacha bo'lgan summani
                           to'lashingiz mumkin.
                         </Text>
-                        <Text style={styles.muted}>
+                        {/* <Text style={styles.muted}>
                           Keyingi bosqichda pul qaysi oylarga yozilishini
                           tanlaysiz.
-                        </Text>
+                        </Text> */}
                         <View style={styles.amountHeading}>
                           <Text style={[styles.fieldLabel, styles.amountLabel]}>
                             To'lov summasi (so'm)
@@ -1882,7 +1885,13 @@ export default function CustomerDetailPage({
           )}
       </BlurTargetView>
       {confirmPaymentOpen && customer && (
-        <View style={styles.paymentConfirmOverlay} accessibilityViewIsModal>
+        <View
+          style={[
+            styles.paymentConfirmOverlay,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 },
+          ]}
+          accessibilityViewIsModal
+        >
           <BlurView
             blurTarget={paymentBlurTargetRef}
             blurMethod="dimezisBlurView"
@@ -1891,28 +1900,56 @@ export default function CustomerDetailPage({
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.paymentConfirmScrim} />
-          <View style={styles.paymentConfirmCard}>
+          <View style={[styles.paymentConfirmCard, styles.paymentConfirmExpanded]}>
             <View style={styles.paymentConfirmIcon}>
               <Text style={styles.paymentConfirmIconText}>!</Text>
             </View>
             <Text style={styles.paymentConfirmTitle} accessibilityRole="header">
               To'lovni amalga oshirishga aminmisiz?
             </Text>
-            <View style={styles.paymentConfirmDetails}>
-              <Row label="Mijoz" value={customer.name} />
-              <Row label="Mijoz ID" value={`#${customer.mijoz_id}`} />
-              <Row
-                label="Telefon raqami"
-                value={formatPhoneNumber(customer.phoneNumber)}
-              />
-              <Row
-                label="To'lov summasi"
-                value={formatMoney(parseMoney(amount) || 0)}
-              />
-            </View>
-            <Text style={styles.paymentConfirmWarning}>
-              Tasdiqlasangiz, to'lov saqlanadi va qolgan qarz yangilanadi.
-            </Text>
+            <ScrollView
+              style={styles.paymentConfirmScroll}
+              contentContainerStyle={styles.paymentConfirmScrollContent}
+              showsVerticalScrollIndicator
+            >
+              <View style={styles.reviewAmount}>  
+                <Text style={styles.reviewAmountLabel}>{"TO'LOV SUMMASI"}</Text>  
+                <Text style={styles.reviewAmountValue}>  
+                  {formatMoney(parseMoney(amount) || 0)}  
+                </Text>  
+                <Text style={styles.reviewBalance}>  
+                  {"To'lovdan keyingi qoldiq: "}  
+                  {formatMoney(Math.max(0, customer.remainingBalance - (parseMoney(amount) || 0)))}  
+                </Text>  
+              </View>  
+              <View style={styles.paymentConfirmDetails}>  
+                <Row label="Mijoz" value={customer.name} />  
+                <Row label="Mijoz ID" value={`#${customer.mijoz_id}`} />  
+                <Row  
+                  label="Telefon raqami"  
+                  value={formatPhoneNumber(customer.phoneNumber)}  
+                />  
+              </View>  
+              <AllocationSummary state={allocationPreview} />  
+              <View style={styles.paymentConfirmMethod}>  
+                <Row label="To'lov usuli" value={method ? methods[method] : unavailable} />  
+                {method === "payment_app" && (  
+                  <Row  
+                    label="To'lov ilovasi"  
+                    value={providerName || paymentOptions.options?.providers.find(item => item.id === provider)?.label || provider}  
+                  />  
+                )}  
+                {(method === "card" || method === "payment_app") && !!cardNumber && (  
+                  <Row  
+                    label="Pul yuborilgan karta"  
+                    value={cardNumber.replace(/(.{4})/g, "$1 ").trim()}  
+                  />  
+                )}  
+              </View>  
+              <Text style={styles.paymentConfirmWarning}>  
+                Tasdiqlasangiz, to'lov saqlanadi va qolgan qarz yangilanadi.  
+              </Text>  
+            </ScrollView>
             <View style={styles.paymentConfirmActions}>
               <Pressable
                 style={styles.modalCancel}
@@ -2209,6 +2246,13 @@ function Row({
 }
 
 const styles = StyleSheet.create({
+  fixedAllocationBalance: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E4EAF1",
+  },
   monthOptions: {
     gap: 8,
     marginTop: 0,
@@ -2379,6 +2423,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 24,
     elevation: 12,
+  },
+  paymentConfirmExpanded: { maxHeight: "100%" },
+  paymentConfirmScroll: { alignSelf: "stretch", flexShrink: 1, marginTop: 16 },
+  paymentConfirmScrollContent: { paddingBottom: 4 },
+  paymentConfirmMethod: {
+    backgroundColor: "#F0F7FF",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    marginTop: 12,
   },
   cardNumberTitle: { color: "#172536", fontSize: 19, fontWeight: "800" },
   cardNumberFull: {

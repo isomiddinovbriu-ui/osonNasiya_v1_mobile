@@ -25,6 +25,8 @@ import {
 } from "./customers";
 import { parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
+import ManualAllocationBalance from "./ManualAllocationBalance";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
     requireApprovedAllocation,
     type AllocationDraft,
@@ -82,6 +84,7 @@ export default function PaymentEditModal({
   onSaved,
   onConflict,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const amountInputRef = useRef<TextInput>(null);
   const blurTargetRef = useRef<View | null>(null);
   const [amount, setAmount] = useState(String(payment.amount));
@@ -273,7 +276,13 @@ export default function PaymentEditModal({
             pendingChange ? "no-hide-descendants" : "auto"
           }
         >
+          {needsAllocation && allocation.mode === "manual" && (
+            <View style={[styles.fixedAllocationBalance, { paddingTop: insets.top + 10 }]}>
+              <ManualAllocationBalance compact amount={parseMoney(amount) ?? 0} amounts={allocation.amounts} />
+            </View>
+          )}
           <ScrollView
+            style={styles.formScroll}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
           >
@@ -516,6 +525,8 @@ export default function PaymentEditModal({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(23, 37, 54, 0.45)" },
   modalContent: { flex: 1 },
+  formScroll: { flex: 1 },
+  fixedAllocationBalance: { paddingHorizontal: 20, paddingBottom: 10, backgroundColor: "#FFFFFF" },
   scroll: { flexGrow: 1 },
   touchArea: { flexGrow: 1, justifyContent: "center", padding: 20 },
   card: {

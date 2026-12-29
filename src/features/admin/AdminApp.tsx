@@ -195,7 +195,7 @@ export default function App() {
   );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [inactiveActionNotice, setInactiveActionNotice] = useState<{
-    kind: "plans" | "sales" | "sellerStats";
+    kind: "plans" | "sales" | "sellerStats" | "worklist";
     openedAt: number;
   } | null>(null);
   useEffect(() => {
@@ -1469,17 +1469,21 @@ export default function App() {
                   const sellerPlanDisabled =
                     user.role === "sotuvchi" &&
                     String(action.href) === "/assignments";
-                  const sellerSalesDisabled =
-                    user.role === "sotuvchi" &&
+                  const debtCollectionDisabled =
+                    (user.role === "sotuvchi" || user.role === "yiguvchi") &&
                     String(action.href) === "/sales";
                   const collectorSellerStatsDisabled =
                     user.role === "yiguvchi" &&
                     String(action.href) === "/sellers-statistics";
+                  const collectorWorklistDisabled =
+                    user.role === "yiguvchi" &&
+                    String(action.href) === "/collections";
                   const inactive =
                     creatorPlanDisabled ||
                     sellerPlanDisabled ||
-                    sellerSalesDisabled ||
-                    collectorSellerStatsDisabled;
+                    debtCollectionDisabled ||
+                    collectorSellerStatsDisabled ||
+                    collectorWorklistDisabled;
                   return (
                     <Pressable
                       key={action.title}
@@ -1490,9 +1494,11 @@ export default function App() {
                       onPress={() => {
                         if (inactive) {
                           setInactiveActionNotice({
-                            kind: collectorSellerStatsDisabled
+                            kind: collectorWorklistDisabled
+                              ? "worklist"
+                              : collectorSellerStatsDisabled
                               ? "sellerStats"
-                              : sellerSalesDisabled
+                              : debtCollectionDisabled
                                 ? "sales"
                                 : "plans",
                             openedAt: Date.now(),
@@ -1533,17 +1539,21 @@ export default function App() {
             >
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.inactivePlansTitle}>
-                  {inactiveActionNotice.kind === "sellerStats"
+                  {inactiveActionNotice.kind === "worklist"
+                    ? "Ish ro'yxati hozircha yopiq"
+                    : inactiveActionNotice.kind === "sellerStats"
                     ? "Sotuvchilar statistikasi hozircha yopiq"
                     : inactiveActionNotice.kind === "sales"
                       ? "Qarzlarni undirish hozircha faol emas"
                       : "Rejalar hali faol emas"}
                 </Text>
                 <Text style={styles.inactivePlansText}>
-                  {inactiveActionNotice.kind === "sellerStats"
+                  {inactiveActionNotice.kind === "worklist"
+                    ? "Yig'uvchi roli uchun bu bo'lim keyinroq ochiladi."
+                    : inactiveActionNotice.kind === "sellerStats"
                     ? "Yig‘uvchi roli uchun bu statistika keyinroq ochiladi."
                     : inactiveActionNotice.kind === "sales"
-                      ? "Sotuvchi roli uchun bu bo'lim keyinroq ochiladi."
+                      ? `${user.role === "yiguvchi" ? "Yig'uvchi" : "Sotuvchi"} roli uchun bu bo'lim keyinroq ochiladi.`
                       : `${user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo'lim keyinroq ochiladi.`}
                 </Text>
               </View>

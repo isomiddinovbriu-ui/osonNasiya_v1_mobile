@@ -1,3 +1,4 @@
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
@@ -15,6 +16,7 @@ import {
   formatPaymentMonthLabel,
 } from "./customers";
 import MoneyInput from "./MoneyInput";
+import ManualAllocationBalance from "./ManualAllocationBalance";
 import {
   type AllocationDraft,
   type PaymentSchedule,
@@ -270,10 +272,10 @@ export default function AllocationEditor({
                   <View style={styles.row}>
                     {(
                       [
-                        ["forward", "Oldinga →", "Keyingi oylarga"],
-                        ["backward", "← Orqaga", "Oldingi oylarga"],
+                        ["forward", "Keyingi oylarga to'lov"],
+                        ["backward", "Oldingi oylarga to'lov"],
                       ] as const
-                    ).map(([direction, label, hint]) => {
+                    ).map(([direction, label]) => {
                       const capacity = preview?.availableDirections?.find(
                         (item) => item.direction === direction,
                       );
@@ -296,7 +298,6 @@ export default function AllocationEditor({
                           }}
                         >
                           <Text style={styles.monthTitle}>{label}</Text>
-                          <Text style={styles.smallHint}>{hint}</Text>
                           {capacity && (
                             <Text style={styles.smallHint}>
                               {formatMoney(capacity.availableAmount)}
@@ -326,16 +327,7 @@ export default function AllocationEditor({
             </>
           )}
           {draft.mode === "manual" && (
-            <Text style={styles.hint}>
-              Olingan pulni kerakli oylar orasida bo'ling. Jami:{" "}
-              {formatMoney(
-                Object.values(draft.amounts).reduce(
-                  (s, v) => s + (Number(v) || 0),
-                  0,
-                ),
-              )}{" "}
-              / {formatMoney(amount)}
-            </Text>
+            <ManualAllocationBalance amount={amount} amounts={draft.amounts} />
           )}
         </>
       )}
@@ -369,11 +361,21 @@ export default function AllocationEditor({
               <View
                 style={[
                   styles.monthStatus,
+                  m.status === "partial" && !m.isOverdue && styles.partialBadge,
                   m.status === "unpaid" &&
                     !m.isOverdue &&
                     styles.unpaidBadge,
                 ]}
               >
+                {m.status === "partial" && !m.isOverdue && (
+                  <SymbolView
+                    name={{ ios: "circle.lefthalf.filled", android: "contrast", web: "contrast" }}
+                    size={15}
+                    tintColor="#A76508"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
+                )}
                 {m.status === "paid" && !m.isOverdue && (
                   <Text
                     style={styles.paidIcon}
@@ -389,7 +391,9 @@ export default function AllocationEditor({
                       ? styles.error
                       : m.status === "unpaid"
                         ? styles.unpaidBadgeText
-                        : styles.smallHint
+                        : m.status === "partial"
+                          ? styles.partialBadgeText
+                          : styles.smallHint
                   }
                 >
                   {m.isOverdue
@@ -557,11 +561,21 @@ export default function AllocationEditor({
                     <View
                       style={[
                         styles.monthStatus,
+                        m.status === "partial" && !m.isOverdue && styles.partialBadge,
                         m.status === "unpaid" &&
                           !m.isOverdue &&
                           styles.unpaidBadge,
                       ]}
                     >
+                      {m.status === "partial" && !m.isOverdue && (
+                        <SymbolView
+                          name={{ ios: "circle.lefthalf.filled", android: "contrast", web: "contrast" }}
+                          size={15}
+                          tintColor="#A76508"
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                        />
+                      )}
                       {m.status === "paid" && !m.isOverdue && (
                         <Text
                           style={styles.paidIcon}
@@ -577,7 +591,9 @@ export default function AllocationEditor({
                             ? styles.error
                             : m.status === "unpaid"
                               ? styles.unpaidBadgeText
-                              : styles.smallHint
+                              : m.status === "partial"
+                                ? styles.partialBadgeText
+                                : styles.smallHint
                         }
                       >
                         {m.isOverdue
@@ -712,6 +728,15 @@ const styles = StyleSheet.create({
   summaryPeriod: { color: "#44576F", fontSize: 13, fontWeight: "700" },
   summaryAmount: { color: "#44576F", fontSize: 12, fontWeight: "700" },
   monthStatus: { flexDirection: "row", alignItems: "center", gap: 4 },
+  partialBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#F3D49C",
+    borderRadius: 6,
+    backgroundColor: "#FFF7E8",
+  },
+  partialBadgeText: { color: "#A76508", fontSize: 10, fontWeight: "700" },
   unpaidBadge: {
     paddingHorizontal: 7,
     paddingVertical: 3,

@@ -25,6 +25,10 @@ export default function MoneyInput({ value, onChangeText, editable = true, place
       placeholder={placeholder}
       placeholderTextColor={placeholderTextColor}
       keyboardType="number-pad"
+      inputMode="numeric"
+      autoComplete="off"
+      autoCorrect={false}
+      spellCheck={false}
       editable={editable}
     />
     <View style={wordsAccessory ? styles.wordsRow : undefined}>

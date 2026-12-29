@@ -33,6 +33,7 @@ type AuditEntry = {
   actorName: string;
   actorId: string;
   createdAt: string;
+  reason?: string | null;
   before: unknown;
   after: unknown;
 };
@@ -73,7 +74,10 @@ function formatPaymentMonth(value: string) {
 const fieldNames: Record<string, string> = {
   amount: "Summa",
   method: "Usul",
-  forMonth: "Qaysi oy uchun",
+  forMonth: "Tanlangan boshlang'ich oy",
+  allocations: "Oylarga taqsimot",
+  allocationMode: "Taqsimlash usuli",
+  overflowDirection: "Ortiqcha summa yo'nalishi",
   cardLast4: "Karta oxirgi raqamlari",
   cardNumber: "Karta raqami",
   provider: "Ilova",
@@ -122,6 +126,27 @@ function readableValue(key: string, value: unknown) {
   }
   if (key === "method") return methods[String(value)] || String(value);
   if (key === "forMonth") return formatPaymentMonth(String(value));
+  if (key === "allocationMode")
+    return {
+      selected_month: "Tanlangan oydan taqsimlash",
+      manual: "Oylar bo'yicha qo'lda taqsimlash",
+      legacy: "Avvalgi taqsimot",
+    }[String(value)] || String(value);
+  if (key === "overflowDirection")
+    return {
+      forward: "Keyingi oylarga to'lov",
+      backward: "Oldingi oylarga to'lov",
+    }[String(value)] || String(value);
+  if (key === "allocations" && Array.isArray(value)) {
+    if (!value.length) return "Taqsimot yo'q";
+    return value.map((allocation: unknown) => {
+      if (allocation === null || typeof allocation !== "object")
+        return "Taqsimot ma'lumoti saqlanmagan";
+      const { month, amount } = allocation as Record<string, unknown>;
+      const sum = moneyValue(amount);
+      return `${typeof month === "string" ? formatPaymentMonth(month) : "Oy ko'rsatilmagan"} — ${sum === null ? "Summa saqlanmagan" : formatMoney(sum)}`;
+    }).join("\n");
+  }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -277,9 +302,17 @@ function AuditChanges({
                 <Text style={styles.changeLabel}>
                   {fieldNames[name] || change.key}
                 </Text>
+                {name === "allocations" && (
+                  <Text style={styles.methodStateLabel}>Oldingi taqsimot</Text>
+                )}
                 <Text style={styles.oldValue}>
                   {readableValue(name, change.before)}
                 </Text>
+                {name === "allocations" && (
+                  <Text style={[styles.methodStateLabel, styles.allocationAfterLabel]}>
+                    Yangi taqsimot
+                  </Text>
+                )}
                 <Text style={styles.newValue}>
                   → {readableValue(name, change.after)}
                 </Text>
@@ -517,6 +550,19 @@ export default function PaymentDetailPage() {
           >
             <Text style={styles.link}>‹ To'lovlarga qaytish</Text>
           </Pressable>
+          {customer && (
+            <Pressable
+              onPress={() => router.navigate({
+                pathname: "/customers/detail",
+                params: { mijoz_id: String(customer.mijoz_id) },
+              })}
+              accessibilityRole="button"
+              accessibilityLabel={`${customer.name}, mijoz sahifasiga o'tish`}
+              style={styles.customerLink}
+            >
+              <Text style={[styles.link, styles.customerLinkText]}>{"Mijozga o'tish ›"}</Text>
+            </Pressable>
+          )}
         </View>
         <ScrollView
           style={styles.screen}
@@ -764,6 +810,9 @@ export default function PaymentDetailPage() {
                           entry={entry}
                           onOpenCard={setSelectedCard}
                         />
+                        {!!entry.reason?.trim() && (
+                          <Row label="Tahrirlash sababi" value={entry.reason} />
+                        )}
                         {debtChanges[index] && (
                           <View style={styles.change}>
                             <Text style={styles.changeLabel}>
@@ -838,13 +887,19 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#F6F8FB" },
   content: { paddingHorizontal: 18 },
   stickyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
     paddingHorizontal: 18,
     paddingBottom: 8,
     backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: "#E8EDF3",
   },
-  back: { alignSelf: "flex-start", paddingVertical: 10 },
+  back: { flexShrink: 1, minHeight: 44, justifyContent: "center", paddingVertical: 10 },
+  customerLink: { flexShrink: 1, minHeight: 44, justifyContent: "center", paddingVertical: 10 },
+  customerLinkText: { textAlign: "right" },
   link: { color: "#1677D2", fontSize: 14, fontWeight: "700" },
   title: { color: "#172536", fontSize: 26, fontWeight: "800" },
   subtitle: { color: "#627184", fontSize: 14, marginTop: 5, marginBottom: 18 },
@@ -913,8 +968,9 @@ const styles = StyleSheet.create({
   editMeta: { color: "#627184", fontSize: 12, marginTop: 4, marginBottom: 12 },
   change: { borderTopWidth: 1, borderTopColor: "#EEF1F5", paddingVertical: 9 },
   changeLabel: { color: "#627184", fontSize: 12, marginBottom: 4 },
-  oldValue: { color: "#A62E38", fontSize: 13 },
-  newValue: { color: "#16865A", fontSize: 13, fontWeight: "700", marginTop: 3 },
+  oldValue: { color: "#A62E38", fontSize: 13, lineHeight: 20 },
+  newValue: { color: "#16865A", fontSize: 13, lineHeight: 20, fontWeight: "700", marginTop: 3 },
+  allocationAfterLabel: { marginTop: 10 },
   debtAfterLabel: { marginTop: 9 },
   methodState: { marginTop: 8, gap: 5 },
   methodStateLabel: { color: "#627184", fontSize: 12, fontWeight: "700" },
