@@ -51,7 +51,7 @@ export default function PaymentNotificationsPage({
   const [query, setQuery] = useState({
     region: params.regionId ?? "",
     date: params.date ?? (regionPayments ? tashkentToday() : ""),
-    read: "all",
+    read: "unread",
   });
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<PaymentNotification[]>([]);

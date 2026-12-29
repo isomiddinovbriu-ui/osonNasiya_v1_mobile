@@ -14,6 +14,7 @@ export type CustomerPayment = {
   remainingBalanceAfter: number | null;
   method: PaymentMethod;
   receivedBy: string;
+  receivedByName?: string | null;
   receivedByRole?: string | null;
   updatedBy?: string | null;
   updatedByRole?: string | null;
@@ -65,6 +66,7 @@ export type Customer = {
   description?: string;
   payments: CustomerPayment[];
   createdBy: string;
+  createdByName?: string | null;
   createdByRole: "super_admin" | "org_admin" | "employee" | "product_creator" | "sotuvchi" | "yiguvchi";
   createdAt: string;
 };

@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type RefObject,
+  type ReactNode,
 } from "react";
 import {
   BackHandler,
@@ -30,7 +31,7 @@ import LoadingMark from "./LoadingMark";
 import LocationPicker from "./LocationPicker";
 import { formatMoneyDigits, formatMoneyWithUnits, parseMoney } from "./money";
 import MoneyInput from "./MoneyInput";
-import PaymentMethodFields from "./PaymentMethodFields";
+import PaymentMethodFields, { ProviderIcon } from "./PaymentMethodFields";
 import {
   paymentDetailsError,
   paymentExtraFields,
@@ -38,6 +39,7 @@ import {
 } from "./paymentOptions";
 import { PullRefreshControl } from "./PullRefresh";
 import { deleteStoredToken, getStoredToken } from "./session";
+import TransferMethodIcon from "./TransferMethodIcon";
 import useGroupProducts from "./useGroupProducts";
 
 type Category = { id: string; name: string };
@@ -103,6 +105,61 @@ const stepTitles = [
 ];
 const stepShortTitles = ["Mijoz", "Mahsulot", "Hudud", "Nasiya"];
 const suggestedTerms = [3, 6, 9, 12];
+
+function ReviewRow({
+  label,
+  value,
+  amountInWords,
+  icon,
+}: {
+  label: string;
+  value: string;
+  amountInWords?: string | null;
+  icon?: ReactNode;
+}) {
+  return (
+    <View style={styles.reviewRow}>
+      <Text style={styles.reviewLabel}>{label}</Text>
+      <View style={styles.reviewValueRow}>
+        {icon}
+        <Text style={styles.reviewValue}>{value}</Text>
+      </View>
+      {!!amountInWords && (
+        <Text style={styles.reviewAmountInWords}>{amountInWords}</Text>
+      )}
+    </View>
+  );
+}
+
+function ReviewSection({
+  title,
+  step,
+  onEdit,
+  children,
+}: {
+  title: string;
+  step: number;
+  onEdit: (step: number) => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.reviewSection}>
+      <View style={styles.reviewSectionHeading}>
+        <Text style={styles.reviewSectionTitle}>{title}</Text>
+        <Pressable
+          onPress={() => onEdit(step)}
+          accessibilityRole="button"
+          accessibilityLabel={`${title} ma'lumotlarini tahrirlash`}
+          hitSlop={8}
+        >
+          <Text style={styles.reviewEdit}>Tahrirlash</Text>
+        </Pressable>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function parseCoordinate(value: string, min: number, max: number) {
   const normalized = value.trim().replace(",", ".");
   if (!normalized || !/^-?\d+(\.\d+)?$/.test(normalized)) return null;
@@ -200,6 +257,8 @@ export default function CustomerCreatePage() {
     AssignmentChoice[] | null
   >(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
+  const [selectedAssignmentTitle, setSelectedAssignmentTitle] = useState("");
+  const [selectedAssignmentDate, setSelectedAssignmentDate] = useState("");
   const [paymentDayPickerOpen, setPaymentDayPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [regionFormOpen, setRegionFormOpen] = useState(false);
@@ -362,6 +421,13 @@ export default function CustomerCreatePage() {
     monthsAmount <= 120
       ? Math.ceil((priceAmount - initialPayment) / monthsAmount)
       : null;
+  const paymentMethodLabel =
+    paymentOptions.options?.methods.find(
+      (item) => item.id === paymentMethod,
+    )?.label ?? (paymentMethod === "cash" ? "Naqd" : "O'tkazma");
+  const paymentProviderLabel =
+    paymentOptions.options?.providers.find((item) => item.id === provider)
+      ?.label ?? (provider === "other" ? providerName.trim() : "");
 
   useEffect(() => {
     if (!draftKey) return;
@@ -970,6 +1036,8 @@ export default function CustomerCreatePage() {
       );
       setCreated(result.customer);
       setSelectedAssignmentId("");
+      setSelectedAssignmentTitle("");
+      setSelectedAssignmentDate("");
       setCardNumber("");
       if (draftKey) void AsyncStorage.removeItem(draftKey);
     } catch (cause) {
@@ -1035,6 +1103,11 @@ export default function CustomerCreatePage() {
         onClose={() => setAssignmentOptions(null)}
         onSelect={(value) => {
           setSelectedAssignmentId(value);
+          const selected = assignmentOptions?.find(
+            (item) => item.id === value,
+          );
+          setSelectedAssignmentTitle(selected?.title ?? "");
+          setSelectedAssignmentDate(selected?.date ?? "");
           setAssignmentOptions(null);
           setFormError("Reja tanlandi. Mijoz yaratishni qayta tasdiqlang.");
         }}
@@ -1079,7 +1152,7 @@ export default function CustomerCreatePage() {
               <Text style={styles.title}>Yangi mijoz</Text>
               <Text style={styles.subtitle}>
                 {created
-                  ? "Mijoz muvaffaqiyatli yaratildi."
+                  ? "Yaratilgan mijoz va to'lov ma'lumotlari."
                   : `${step + 1}/4 · ${stepTitles[step]}`}
               </Text>
 
@@ -1104,7 +1177,86 @@ export default function CustomerCreatePage() {
               )}
 
               {created ? (
-                <View style={styles.card}>
+                <View style={[styles.card, styles.createdCard]}>
+                  <View style={styles.createdHeader}>
+                    <View style={styles.createdIcon}>
+                      <SymbolView
+                        name={{
+                          ios: "checkmark.seal.fill",
+                          android: "check_circle",
+                          web: "check_circle",
+                        }}
+                        size={25}
+                        tintColor="#16865A"
+                      />
+                    </View>
+                    <View style={styles.createdHeadingCopy}>
+                      <Text style={styles.successTitle}>Mijoz yaratildi</Text>
+                      <Text style={styles.createdName}>{created.name}</Text>
+                      <Text style={styles.createdProduct}>
+                        {created.productName}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.createdTotalBlock}>
+                    <Text style={styles.createdAmountLabel}>
+                      Umumiy sotuv narxi
+                    </Text>
+                    <Text
+                      style={styles.createdTotalAmount}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      numberOfLines={1}
+                    >
+                      {formatPrice(created.totalPrice)}
+                    </Text>
+                    {!!formatMoneyWithUnits(created.totalPrice) && (
+                      <Text style={styles.createdAmountWords}>
+                        {formatMoneyWithUnits(created.totalPrice)}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={styles.createdPayments}>
+                    <View style={[styles.createdPaymentCard, styles.paidCard]}>
+                      <Text style={styles.createdAmountLabel}>To'langan</Text>
+                      <Text
+                        style={styles.createdPaymentAmount}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        numberOfLines={1}
+                      >
+                        {formatPrice(created.totalPaid)}
+                      </Text>
+                      <Text style={styles.createdAmountWords}>
+                        {formatMoneyWithUnits(created.totalPaid)}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.createdPaymentCard,
+                        styles.remainingCard,
+                      ]}
+                    >
+                      <Text style={styles.createdAmountLabel}>Qolgan qarz</Text>
+                      <Text
+                        style={styles.createdPaymentAmount}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        numberOfLines={1}
+                      >
+                        {formatPrice(created.remainingBalance)}
+                      </Text>
+                      <Text style={styles.createdAmountWords}>
+                        {formatMoneyWithUnits(created.remainingBalance)}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.createdId}>
+                    <Text style={styles.createdIdLabel}>Mijoz raqami</Text>
+                    <Text style={styles.createdIdValue}>
+                      {created.mijoz_id}
+                    </Text>
+                  </View>
                   <Pressable
                     onPress={() =>
                       router.push({
@@ -1115,29 +1267,22 @@ export default function CustomerCreatePage() {
                     accessibilityRole="button"
                     accessibilityLabel={`${created.name} mijozining ma'lumotlarini ko'rish`}
                     style={({ pressed }) => [
-                      styles.createdCustomerLink,
+                      styles.createdCustomerOpen,
                       pressed && styles.createdCustomerLinkPressed,
                     ]}
                   >
-                    <Text style={styles.successTitle}>Mijoz yaratildi</Text>
-                    <Text style={styles.hint}>
-                      {created.name} · {created.productName}
-                    </Text>
-                    <Text style={styles.summary}>
-                      Umumiy narx: {formatPrice(created.totalPrice)}
-                    </Text>
-                    <Text style={styles.summary}>
-                      To'langan: {formatPrice(created.totalPaid)}
-                    </Text>
-                    <Text style={styles.summary}>
-                      Qolgan qarz: {formatPrice(created.remainingBalance)}
-                    </Text>
-                    <Text style={styles.idText}>
-                      Mijoz raqami: {created.mijoz_id}
-                    </Text>
-                    <Text style={styles.createdCustomerOpen}>
+                    <Text style={styles.createdCustomerOpenText}>
                       Mijoz ma'lumotlarini ko'rish →
                     </Text>
+                    <SymbolView
+                      name={{
+                        ios: "arrow.right",
+                        android: "arrow_forward",
+                        web: "arrow_forward",
+                      }}
+                      size={18}
+                      tintColor="#1677D2"
+                    />
                   </Pressable>
                   <Action title="Yana mijoz qo'shish" onPress={resetForm} />
                 </View>
@@ -1888,7 +2033,7 @@ export default function CustomerCreatePage() {
                         step === 3
                           ? saving
                             ? "Saqlanmoqda..."
-                            : "Mijozni yaratish"
+                            : "Ma'lumotlarni tekshirish"
                           : "Davom etish"
                       }
                       onPress={
@@ -2062,15 +2207,192 @@ export default function CustomerCreatePage() {
             accessibilityRole="button"
             accessibilityLabel="Mijoz yaratishni bekor qilish"
           />
-          <View style={styles.regionModalCard}>
+          <View style={[styles.regionModalCard, styles.reviewModalCard]}>
             <Text style={styles.regionModalTitle}>
-              Mijozni yaratishga aminmisiz?
+              Ma’lumotlarni tekshiring
             </Text>
             <Text style={styles.regionModalHint}>
-              {name.trim()} uchun mijoz ma&apos;lumotlari saqlanadi.
+              Hammasi to‘g‘ri ekanini tekshirib, tasdiqlang.
             </Text>
+            <ScrollView
+              style={styles.reviewScroll}
+              contentContainerStyle={styles.reviewContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <ReviewSection
+                title="Mijoz"
+                step={0}
+                onEdit={(targetStep) => {
+                  setConfirmCreateOpen(false);
+                  goToStep(targetStep);
+                }}
+              >
+                <ReviewRow label="Ism" value={name.trim()} />
+                <ReviewRow
+                  label="Telefon"
+                  value={`+998 ${phoneNumber.slice(0, 2)} ${phoneNumber.slice(2, 5)}-${phoneNumber.slice(5, 7)}-${phoneNumber.slice(7, 9)}`}
+                />
+                {!!addPhoneNumber && (
+                  <ReviewRow
+                    label="Qo'shimcha telefon"
+                    value={`+998 ${addPhoneNumber.slice(0, 2)} ${addPhoneNumber.slice(2, 5)}-${addPhoneNumber.slice(5, 7)}-${addPhoneNumber.slice(7, 9)}`}
+                  />
+                )}
+                <ReviewRow
+                  label="Manzil"
+                  value={address.trim() || "Kiritilmagan"}
+                />
+              </ReviewSection>
+              <ReviewSection
+                title="Mahsulot"
+                step={1}
+                onEdit={(targetStep) => {
+                  setConfirmCreateOpen(false);
+                  goToStep(targetStep);
+                }}
+              >
+                <ReviewRow
+                  label="Guruh"
+                  value={selectedGroup?.name || "Tanlanmagan"}
+                />
+                <ReviewRow
+                  label="Mahsulot"
+                  value={selectedProduct?.name || "Tanlanmagan"}
+                />
+                {!!selectedProduct?.universalId && (
+                  <ReviewRow
+                    label="UD-kod"
+                    value={selectedProduct.universalId}
+                  />
+                )}
+              </ReviewSection>
+              <ReviewSection
+                title="Hudud va joylashuv"
+                step={2}
+                onEdit={(targetStep) => {
+                  setConfirmCreateOpen(false);
+                  goToStep(targetStep);
+                }}
+              >
+                <ReviewRow
+                  label="Hudud"
+                  value={selectedRegion?.name || "Tanlanmagan"}
+                />
+                <ReviewRow label="Kenglik" value={lat} />
+                <ReviewRow label="Uzunlik" value={long} />
+              </ReviewSection>
+              <ReviewSection
+                title="Nasiya shartlari"
+                step={3}
+                onEdit={(targetStep) => {
+                  setConfirmCreateOpen(false);
+                  goToStep(targetStep);
+                }}
+              >
+                <ReviewRow
+                  label="Umumiy sotuv narxi"
+                  value={formatPrice(priceAmount)}
+                  amountInWords={
+                    priceAmount === null
+                      ? undefined
+                      : formatMoneyWithUnits(priceAmount)
+                  }
+                />
+                <ReviewRow
+                  label="Boshlang'ich to'lov"
+                  value={formatPrice(initialPayment)}
+                  amountInWords={formatMoneyWithUnits(initialPayment ?? 0)}
+                />
+                <ReviewRow
+                  label="Qolgan qarz"
+                  value={
+                    priceAmount !== null && initialPayment !== null
+                      ? formatPrice(priceAmount - initialPayment)
+                      : "—"
+                  }
+                  amountInWords={
+                    priceAmount !== null && initialPayment !== null
+                      ? formatMoneyWithUnits(priceAmount - initialPayment)
+                      : undefined
+                  }
+                />
+                <ReviewRow
+                  label="Nasiya muddati"
+                  value={`${termMonths} oy`}
+                />
+                <ReviewRow
+                  label="Taxminiy oylik to'lov"
+                  value={
+                    monthlyPayment === null
+                      ? "Hisoblanmadi"
+                      : `${formatPrice(monthlyPayment)} dan`
+                  }
+                  amountInWords={
+                    monthlyPayment === null
+                      ? undefined
+                      : `${formatMoneyWithUnits(monthlyPayment)} dan`
+                  }
+                />
+                <ReviewRow
+                  label="Har oylik to'lov kuni"
+                  value={`${paymentDay}-kun`}
+                />
+                {!!selectedAssignmentId && (
+                  <>
+                    <ReviewRow
+                      label="To'lov rejasi"
+                      value={selectedAssignmentTitle || selectedAssignmentId}
+                    />
+                    {!!selectedAssignmentDate && (
+                      <ReviewRow
+                        label="Reja sanasi"
+                        value={selectedAssignmentDate}
+                      />
+                    )}
+                  </>
+                )}
+                {initialPayment !== null && initialPayment > 0 ? (
+                  <>
+                    <ReviewRow
+                      label="Boshlang'ich to'lov usuli"
+                      value={paymentMethodLabel}
+                      icon={
+                        paymentMethod === "payment_app" ? (
+                          <TransferMethodIcon size={20} />
+                        ) : undefined
+                      }
+                    />
+                    {paymentMethod === "payment_app" && (
+                      <>
+                        <ReviewRow
+                          label="To'lov ilovasi"
+                          value={paymentProviderLabel || "Tanlanmagan"}
+                          icon={
+                            provider ? <ProviderIcon id={provider} /> : undefined
+                          }
+                        />
+                        <ReviewRow
+                          label="Karta"
+                          value={`**** ${cardNumber.slice(-4)}`}
+                        />
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <ReviewRow
+                    label="Boshlang'ich to'lov usuli"
+                    value="Boshlang'ich to'lov yo'q"
+                  />
+                )}
+                <ReviewRow
+                  label="Izoh"
+                  value={description.trim() || "Kiritilmagan"}
+                />
+              </ReviewSection>
+            </ScrollView>
             <Action
-              title="Ha, yaratish"
+              title={saving ? "Yaratilmoqda..." : "Tasdiqlash va yaratish"}
               onPress={() => {
                 setConfirmCreateOpen(false);
                 void createCustomer(true);
@@ -2078,7 +2400,7 @@ export default function CustomerCreatePage() {
               disabled={saving}
             />
             <Action
-              title="Bekor qilish"
+              title="Qaytib tahrirlash"
               onPress={() => setConfirmCreateOpen(false)}
               disabled={saving}
               secondary
@@ -2664,6 +2986,56 @@ const styles = StyleSheet.create({
   },
   regionModalTitle: { color: "#172536", fontSize: 20, fontWeight: "800" },
   regionModalHint: { color: "#627184", fontSize: 14, marginTop: 6 },
+  reviewModalCard: { maxHeight: "90%", padding: 16 },
+  reviewScroll: { maxHeight: "68%", marginTop: 12 },
+  reviewContent: { gap: 10, paddingBottom: 4 },
+  reviewSection: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5EAF1",
+    backgroundColor: "#F8FAFD",
+    padding: 12,
+    gap: 8,
+  },
+  reviewSectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginHorizontal: -6,
+    marginTop: -6,
+    marginBottom: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: "#EAF4FF",
+  },
+  reviewSectionTitle: { color: "#1769B6", fontSize: 14, fontWeight: "800" },
+  reviewEdit: { color: "#1677D2", fontSize: 12, fontWeight: "700" },
+  reviewRow: {
+    borderTopWidth: 1,
+    borderTopColor: "#E8EDF3",
+    paddingTop: 7,
+    gap: 2,
+  },
+  reviewValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  reviewLabel: { color: "#718096", fontSize: 11 },
+  reviewValue: {
+    flex: 1,
+    color: "#26394E",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 18,
+  },
+  reviewAmountInWords: {
+    color: "#188064",
+    fontSize: 12,
+    lineHeight: 17,
+  },
   regionCreatedNotice: {
     position: "absolute",
     top: 16,
@@ -2702,14 +3074,78 @@ const styles = StyleSheet.create({
   error: { color: "#C3333D", fontSize: 14, lineHeight: 20, marginTop: 14 },
   loader: { alignItems: "center", paddingVertical: 40 },
   successTitle: { color: "#16865A", fontSize: 22, fontWeight: "800" },
-  createdCustomerLink: { borderRadius: 12 },
-  createdCustomerLinkPressed: { opacity: 0.65 },
+  createdCard: { gap: 14 },
+  createdHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  createdIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "#E3F5EE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  createdHeadingCopy: { flex: 1, gap: 2 },
+  createdName: { color: "#172536", fontSize: 16, fontWeight: "800" },
+  createdProduct: { color: "#627184", fontSize: 13 },
+  createdTotalBlock: {
+    borderRadius: 14,
+    backgroundColor: "#F1F7FF",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 3,
+  },
+  createdAmountLabel: { color: "#627184", fontSize: 12, fontWeight: "600" },
+  createdTotalAmount: {
+    color: "#172536",
+    fontSize: 23,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  createdPaymentAmount: {
+    color: "#26394E",
+    fontSize: 15,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+    marginTop: 4,
+  },
+  createdAmountWords: { color: "#627184", fontSize: 11, lineHeight: 16 },
+  createdPayments: { flexDirection: "row", gap: 10 },
+  createdPaymentCard: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 12,
+    padding: 11,
+    gap: 2,
+  },
+  paidCard: { backgroundColor: "#ECF8F1" },
+  remainingCard: { backgroundColor: "#FFF4E8" },
+  createdId: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "#F7F9FC",
+  },
+  createdIdLabel: { color: "#718096", fontSize: 12 },
+  createdIdValue: { color: "#26394E", fontSize: 14, fontWeight: "800" },
   createdCustomerOpen: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: "#CFE2F8",
+    backgroundColor: "#F4F9FF",
+    borderRadius: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+  },
+  createdCustomerOpenText: {
     color: "#1677D2",
     fontSize: 14,
     fontWeight: "700",
-    marginTop: 14,
   },
-  summary: { color: "#172536", fontSize: 15, marginTop: 10 },
-  idText: { color: "#627184", fontSize: 12, marginTop: 18 },
+  createdCustomerLinkPressed: { opacity: 0.65 },
 });

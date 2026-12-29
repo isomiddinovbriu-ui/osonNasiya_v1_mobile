@@ -55,7 +55,6 @@ import {
 } from "./paymentOptions";
 import { formatPhoneNumber } from "./phoneInput";
 import { PullRefreshControl } from "./PullRefresh";
-import { roleLabel } from "./roleLabels";
 import { deleteStoredToken, getStoredToken } from "./session";
 import TransferMethodIcon from "./TransferMethodIcon";
 import usePaymentPreview from "./usePaymentPreview";
@@ -108,6 +107,7 @@ function formatPaymentMonth(value: string) {
 async function resolveDetailNames(
   customer: Customer,
   token: string,
+  currentUser: User,
 ): Promise<DetailNames> {
   const headers = { Authorization: `Bearer ${token}` };
   const [regions, categories, products, users] = await Promise.allSettled([
@@ -136,9 +136,14 @@ async function resolveDetailNames(
   }
   const userNames: Record<string, string> = {};
   if (users.status === "fulfilled") {
-    for (const user of users.value.users)
-      userNames[user.id] = user.name || user.login;
+    for (const user of users.value.users) {
+      const name = user.name.trim() || user.login.trim();
+      if (name) userNames[user.id] = name;
+    }
   }
+  const currentUserName =
+    currentUser.name.trim() || currentUser.login.trim();
+  if (currentUserName) userNames[currentUser.id] = currentUserName;
   const categoryList =
     categories.status === "fulfilled" ? categories.value.categories : [];
   const productList =
@@ -241,6 +246,7 @@ export default function CustomerDetailPage({
         allocationPreview.preview.requiresDirection ||
         allocationPreview.loading));
   const scrollRef = useRef<ScrollView>(null);
+  const scheduleSectionY = useRef<number | null>(null);
   const paymentBlurTargetRef = useRef<View | null>(null);
   const voidReasonInputRef = useRef<TextInput>(null);
   const paymentAttempt = useRef<PaymentAttempt | null>(null);
@@ -449,7 +455,11 @@ export default function CustomerDetailPage({
       }
       setPaymentNotice("");
       setLoading(false);
-      const names = await resolveDetailNames(result.customer, token);
+      const names = await resolveDetailNames(
+        result.customer,
+        token,
+        session.user,
+      );
       if (version === loadVersion.current) setDetailNames(names);
     } catch (cause) {
       if (version !== loadVersion.current) return;
@@ -867,6 +877,25 @@ export default function CustomerDetailPage({
               </Pressable>
             )}
           </View>
+          {customer && !paymentsOnly && paymentStep === 0 && (
+            <Pressable
+              style={styles.scheduleJump}
+              onPress={() => {
+                if (scheduleSectionY.current === null) return;
+                scrollRef.current?.scrollTo({
+                  y: Math.max(0, scheduleSectionY.current - 12),
+                  animated: true,
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Oyma-oy to'lov jadvalini ko'rish"
+            >
+              <Text style={styles.scheduleJumpText}>
+                To'lov jadvalini ko'rish
+              </Text>
+              <Text style={styles.scheduleJumpIcon}>↓</Text>
+            </Pressable>
+          )}
           {customer && !loading && paymentStep > 0 && (
             <>
               <Text style={styles.stepSubtitle}>
@@ -993,25 +1022,6 @@ export default function CustomerDetailPage({
                         </Text>
                         <BalancePanel customer={customer} />
                         <CustomerSchedule customer={customer} />
-                        <AllocationEditor state={scheduleState} />
-                        <Pressable
-                          style={[
-                            styles.submitPayment,
-                            styles.detailPaymentButton,
-                          ]}
-                          onPress={() =>
-                            router.push({
-                              pathname: "/customers/payments",
-                              params: { mijoz_id },
-                            })
-                          }
-                          accessibilityRole="button"
-                          accessibilityLabel="To'lovlarga o'tish"
-                        >
-                          <Text style={styles.submitText}>
-                            To'lovlarga o'tish
-                          </Text>
-                        </Pressable>
                         <View style={styles.quickActions}>
                           <Pressable
                             style={[
@@ -1141,9 +1151,9 @@ export default function CustomerDetailPage({
                               )
                             }
                             accessibilityRole="button"
-                            accessibilityLabel="Joylashuvni Yandex Mapsda ochish"
+                            accessibilityLabel="Mijoz manzilini Yandex Mapsda ochish"
                           >
-                            <Text style={styles.rowLabel}>Joylashuv</Text>
+                            <Text style={styles.rowLabel}>Mijoz manzili</Text>
                             <View style={styles.locationValue}>
                               <Text style={styles.locationLink}>
                                 Yandex'da ochish
@@ -1165,8 +1175,12 @@ export default function CustomerDetailPage({
                           />
                         )}
                         <Row
-                          label="Yaratgan xodim"
-                          value={`${detailNames?.users[customer.createdBy] || "Xodim nomi topilmadi"} · ${roleLabel(customer.createdByRole)}`}
+                          label="Sotgan odam"
+                          value={
+                            customer.createdByName?.trim() ||
+                            detailNames?.users[customer.createdBy] ||
+                            "Xodim nomi topilmadi"
+                          }
                         />
                         <Row
                           label="Mas'ul xodim"
@@ -1177,6 +1191,14 @@ export default function CustomerDetailPage({
                               : "Biriktirilmagan"
                           }
                         />
+                      </View>
+                      <View
+                        onLayout={(event) => {
+                          scheduleSectionY.current =
+                            event.nativeEvent.layout.y;
+                        }}
+                      >
+                        <AllocationEditor state={scheduleState} />
                       </View>
                     </>
                   )}
@@ -1362,6 +1384,7 @@ export default function CustomerDetailPage({
                               <Row
                                 label="Qabul qilgan"
                                 value={
+                                  payment.receivedByName?.trim() ||
                                   detailNames?.users[payment.receivedBy] ||
                                   "Xodim nomi topilmadi"
                                 }
@@ -1411,59 +1434,73 @@ export default function CustomerDetailPage({
                                   )}
                                 </>
                               ) : (
-                                <View style={styles.paymentActions}>
-                                  {(role === "org_admin" ||
-                                    (role !== "super_admin" &&
-                                      payment.receivedBy ===
-                                        currentUserId)) && (
-                                    <Pressable
-                                      style={styles.editPaymentButton}
-                                      onPress={(event) => {
-                                        event.stopPropagation();
-                                        setEditPayment(payment);
-                                      }}
-                                      accessibilityRole="button"
-                                    >
-                                      <Text style={styles.editPaymentText}>
-                                        To'lovni tahrirlash
+                                <>
+                                  {role !== "org_admin" &&
+                                    role !== "super_admin" &&
+                                    payment.receivedBy !== currentUserId && (
+                                      <Text
+                                        style={styles.editBlockedMessage}
+                                        accessibilityRole="alert"
+                                      >
+                                        To'lovni siz qilmagansiz, tahrirlay
+                                        olmaysiz.
                                       </Text>
-                                    </Pressable>
-                                  )}
-                                  {(role === "org_admin" ||
-                                    role === "super_admin" ||
-                                    (role === "yiguvchi" &&
-                                      !!payment.dailyPlanId &&
-                                      (payment.receivedBy === currentUserId ||
-                                        ownedPlanIds.includes(
-                                          payment.dailyPlanId,
-                                        )))) && (
-                                    <Pressable
-                                      style={styles.voidButton}
-                                      disabled={
-                                        voidRequests[
-                                          payment.paymentId || payment.id
-                                        ] === "pending"
-                                      }
-                                      onPress={(event) => {
-                                        event.stopPropagation();
-                                        setVoidPayment(payment);
-                                        setVoidReason("");
-                                        setVoidError("");
-                                      }}
-                                      accessibilityRole="button"
-                                    >
-                                      <Text style={styles.voidButtonText}>
-                                        {voidRequests[
-                                          payment.paymentId || payment.id
-                                        ] === "pending"
-                                          ? "So'rov ko'rib chiqilmoqda"
-                                          : role === "yiguvchi"
-                                            ? "Bekor qilish so'rovi"
-                                            : "To'lovni bekor qilish"}
-                                      </Text>
-                                    </Pressable>
-                                  )}
-                                </View>
+                                    )}
+                                  <View style={styles.paymentActions}>
+                                    {(role === "org_admin" ||
+                                      (role !== "super_admin" &&
+                                        payment.receivedBy ===
+                                          currentUserId)) && (
+                                      <Pressable
+                                        style={styles.editPaymentButton}
+                                        onPress={(event) => {
+                                          event.stopPropagation();
+                                          setEditPayment(payment);
+                                        }}
+                                        accessibilityRole="button"
+                                      >
+                                        <Text style={styles.editPaymentText}>
+                                          To'lovni tahrirlash
+                                        </Text>
+                                      </Pressable>
+                                    )}
+                                    {(role === "org_admin" ||
+                                      role === "super_admin" ||
+                                      (role === "yiguvchi" &&
+                                        !!payment.dailyPlanId &&
+                                        (payment.receivedBy ===
+                                          currentUserId ||
+                                          ownedPlanIds.includes(
+                                            payment.dailyPlanId,
+                                          )))) && (
+                                      <Pressable
+                                        style={styles.voidButton}
+                                        disabled={
+                                          voidRequests[
+                                            payment.paymentId || payment.id
+                                          ] === "pending"
+                                        }
+                                        onPress={(event) => {
+                                          event.stopPropagation();
+                                          setVoidPayment(payment);
+                                          setVoidReason("");
+                                          setVoidError("");
+                                        }}
+                                        accessibilityRole="button"
+                                      >
+                                        <Text style={styles.voidButtonText}>
+                                          {voidRequests[
+                                            payment.paymentId || payment.id
+                                          ] === "pending"
+                                            ? "So'rov ko'rib chiqilmoqda"
+                                            : role === "yiguvchi"
+                                              ? "Bekor qilish so'rovi"
+                                              : "To'lovni bekor qilish"}
+                                        </Text>
+                                      </Pressable>
+                                    )}
+                                  </View>
+                                </>
                               )}
                             </Pressable>
                           </View>
@@ -1776,6 +1813,28 @@ export default function CustomerDetailPage({
             </>
           )}
         </ScrollView>
+        {customer && !paymentsOnly && paymentStep === 0 && (
+          <View
+            style={[
+              styles.paymentFooter,
+              { paddingBottom: Math.max(insets.bottom, 18) },
+            ]}
+          >
+            <Pressable
+              style={[styles.submitPayment, styles.footerButton]}
+              onPress={() =>
+                router.push({
+                  pathname: "/customers/payments",
+                  params: { mijoz_id },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="To'lovlarga o'tish"
+            >
+              <Text style={styles.submitText}>To'lovlarga o'tish</Text>
+            </Pressable>
+          </View>
+        )}
         {paymentsOnly &&
           customer &&
           customer.remainingBalance > 0 &&
@@ -2281,7 +2340,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 16,
   },
-  detailPaymentButton: { marginTop: 0, marginBottom: 14, minHeight: 52 },
   footerButton: { marginTop: 0, minHeight: 52 },
   paymentFooter: {
     backgroundColor: "#FFFFFF",
@@ -2557,6 +2615,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  scheduleJump: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#EAF4FF",
+    borderWidth: 1,
+    borderColor: "#D6E8FC",
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 14,
+  },
+  scheduleJumpText: { color: "#1677D2", fontSize: 15, fontWeight: "700" },
+  scheduleJumpIcon: { color: "#1677D2", fontSize: 20, fontWeight: "800" },
   card: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
@@ -2784,6 +2856,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     marginTop: 5,
+  },
+  editBlockedMessage: {
+    color: "#C3333D",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 18,
+    marginTop: 8,
   },
   voidButton: { flexShrink: 1, marginLeft: "auto", paddingVertical: 10 },
   voidButtonText: { color: "#C3333D", fontSize: 13, fontWeight: "700" },

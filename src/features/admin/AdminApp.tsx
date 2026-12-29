@@ -4,22 +4,22 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
 import {
-    useCallback,
-    useEffect,
-    useRef,
-    useState,
-    type ComponentProps,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
 } from "react";
 import {
-    Keyboard,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarImage from "./AvatarImage";
@@ -30,19 +30,19 @@ import EmployeeModePicker from "./EmployeeModePicker";
 import FullScreenLoading from "./FullScreenLoading";
 import LoadingMark from "./LoadingMark";
 import NotificationMenu, {
-    type NotificationCategory,
+  type NotificationCategory,
 } from "./NotificationMenu";
 import ProductCreatorStats from "./ProductCreatorStats";
 import { PullRefreshControl } from "./PullRefresh";
 import SellerSales from "./SellerSalesSection";
 import {
-    API_URL,
-    ApiError,
-    apiRequest,
-    getAuthSession,
-    type AuthResult,
-    type EmployeeMode,
-    type UserRole,
+  API_URL,
+  ApiError,
+  apiRequest,
+  getAuthSession,
+  type AuthResult,
+  type EmployeeMode,
+  type UserRole,
 } from "./api";
 import { createLoginCredentials } from "./authCredentials";
 import { toSessionUser, type SessionUser } from "./authMode";
@@ -53,15 +53,15 @@ import { formatPhoneInput, phoneInputDigits } from "./phoneInput";
 import { getProductNotifications } from "./productNotifications";
 import { getRegionNotifications } from "./regionNotifications";
 import {
-    getRememberedLogin,
-    rememberLogin,
-    type LoginType,
+  getRememberedLogin,
+  rememberLogin,
+  type LoginType,
 } from "./rememberedLogin";
 import {
-    deleteStoredToken,
-    getStoredToken,
-    logoutStoredSession,
-    setStoredSession,
+  deleteStoredToken,
+  getStoredToken,
+  logoutStoredSession,
+  setStoredSession,
 } from "./session";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
@@ -195,7 +195,7 @@ export default function App() {
   );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [inactiveActionNotice, setInactiveActionNotice] = useState<{
-    kind: "plans" | "sales";
+    kind: "plans" | "sales" | "sellerStats";
     openedAt: number;
   } | null>(null);
   useEffect(() => {
@@ -1217,7 +1217,9 @@ export default function App() {
                     />
                   </View>
                   <View style={styles.newCustomerCopy}>
-                    <Text style={styles.newCustomerTitle}>Yangi mijoz</Text>
+                    <Text style={styles.newCustomerTitle}>
+                      Yangi mijozni qo'shish
+                    </Text>
                     <Text style={styles.newCustomerHint}>
                       Mijoz va nasiya savdosini yaratish
                     </Text>
@@ -1233,6 +1235,46 @@ export default function App() {
                       size={20}
                     />
                   </View>
+                </Pressable>
+              )}
+              {user.role === "yiguvchi" && (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.collectorCustomersShortcut,
+                    pressed && styles.collectorCustomersShortcutPressed,
+                  ]}
+                  onPress={() => router.push("/customers")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Mijozlar ro'yxatini ochish"
+                >
+                  <View style={styles.staffShortcutIcon}>
+                    <SymbolView
+                      name={{
+                        ios: "person.2.fill",
+                        android: "groups",
+                        web: "groups",
+                      }}
+                      tintColor="#FFFFFF"
+                      size={26}
+                    />
+                  </View>
+                  <View style={styles.staffShortcutText}>
+                    <Text style={styles.staffShortcutTitle}>
+                      Mijozlar ro'yxati
+                    </Text>
+                    <Text style={styles.staffShortcutDescription}>
+                      Mijozlarni ko'rish va qidirish
+                    </Text>
+                  </View>
+                  <SymbolView
+                    name={{
+                      ios: "chevron.right",
+                      android: "chevron_right",
+                      web: "chevron_right",
+                    }}
+                    tintColor="#FFFFFF"
+                    size={21}
+                  />
                 </Pressable>
               )}
               {user.accountRole === "employee" && (
@@ -1254,7 +1296,7 @@ export default function App() {
                     tintColor="#1677D2"
                     size={20}
                   />
-                  <Text style={styles.modeSwitchText}>Boshqa rolga o'tish</Text>
+                  <Text style={styles.modeSwitchText}>Boshqa rolga o‘tish</Text>
                   <SymbolView
                     name={{
                       ios: "chevron.right",
@@ -1290,7 +1332,7 @@ export default function App() {
                   <View style={styles.staffShortcutText}>
                     <Text style={styles.staffShortcutTitle}>Xodimlar</Text>
                     <Text style={styles.staffShortcutDescription}>
-                      Xodim qo'shish va boshqarish
+                      Xodim qoʻshish va boshqarish
                     </Text>
                   </View>
                   <SymbolView
@@ -1337,7 +1379,7 @@ export default function App() {
               ]}
             >
               <View style={styles.homeDockHeading}>
-                <Text style={styles.homeDockTitle}>Bo'limlar</Text>
+                <Text style={styles.homeDockTitle}>Bo‘limlar</Text>
                 {homeActions.length > 4 && (
                   <Text style={styles.homeDockHint}>Yon tomonga suring →</Text>
                 )}
@@ -1408,10 +1450,14 @@ export default function App() {
                   const sellerSalesDisabled =
                     user.role === "sotuvchi" &&
                     String(action.href) === "/sales";
+                  const collectorSellerStatsDisabled =
+                    user.role === "yiguvchi" &&
+                    String(action.href) === "/sellers-statistics";
                   const inactive =
                     creatorPlanDisabled ||
                     sellerPlanDisabled ||
-                    sellerSalesDisabled;
+                    sellerSalesDisabled ||
+                    collectorSellerStatsDisabled;
                   return (
                     <Pressable
                       key={action.title}
@@ -1422,7 +1468,11 @@ export default function App() {
                       onPress={() => {
                         if (inactive) {
                           setInactiveActionNotice({
-                            kind: sellerSalesDisabled ? "sales" : "plans",
+                            kind: collectorSellerStatsDisabled
+                              ? "sellerStats"
+                              : sellerSalesDisabled
+                                ? "sales"
+                                : "plans",
                             openedAt: Date.now(),
                           });
                           return;
@@ -1461,14 +1511,18 @@ export default function App() {
             >
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.inactivePlansTitle}>
-                  {inactiveActionNotice.kind === "sales"
-                    ? "Qarzlarni undirish hozircha faol emas"
-                    : "Rejalar hali faol emas"}
+                  {inactiveActionNotice.kind === "sellerStats"
+                    ? "Sotuvchilar statistikasi hozircha yopiq"
+                    : inactiveActionNotice.kind === "sales"
+                      ? "Qarzlarni undirish hozircha faol emas"
+                      : "Rejalar hali faol emas"}
                 </Text>
                 <Text style={styles.inactivePlansText}>
-                  {inactiveActionNotice.kind === "sales"
-                    ? "Sotuvchi roli uchun bu bo'lim keyinroq ochiladi."
-                    : `${user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo'lim keyinroq ochiladi.`}
+                  {inactiveActionNotice.kind === "sellerStats"
+                    ? "Yig‘uvchi roli uchun bu statistika keyinroq ochiladi."
+                    : inactiveActionNotice.kind === "sales"
+                      ? "Sotuvchi roli uchun bu bo'lim keyinroq ochiladi."
+                      : `${user.role === "product_creator" ? "Mahsulot yaratuvchi" : "Sotuvchi"} uchun bu bo'lim keyinroq ochiladi.`}
                 </Text>
               </View>
               <Pressable
@@ -1513,7 +1567,7 @@ export default function App() {
                     onPress={() => setConfirmSignOut(false)}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.signOutActionText}>Yo'q</Text>
+                    <Text style={styles.signOutActionText}>Yoʻq</Text>
                   </Pressable>
                   <Pressable
                     style={[styles.signOutAction, styles.confirmAction]}
@@ -2603,6 +2657,17 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   staffShortcutPressed: { backgroundColor: "#1265B5" },
+  collectorCustomersShortcut: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    minHeight: 88,
+    borderRadius: 18,
+    backgroundColor: "#188064",
+    marginBottom: 24,
+  },
+  collectorCustomersShortcutPressed: { backgroundColor: "#126B54" },
   staffShortcutIcon: {
     width: 46,
     height: 46,

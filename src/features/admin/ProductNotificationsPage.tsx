@@ -27,7 +27,7 @@ const filters: { value: Filter; label: string }[] = [
 
 export default function ProductNotificationsPage() {
   const insets = useSafeAreaInsets();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("unread");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [result, setResult] = useState<ProductNotificationsResponse | null>(

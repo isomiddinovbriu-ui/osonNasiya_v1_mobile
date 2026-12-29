@@ -1,12 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-    Modal,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { apiRequest, type User } from "./api";
 import DateFilterField, { formatUzDate } from "./DateFilterField";
@@ -119,7 +119,7 @@ function MonthPicker({
 
   return (
     <View>
-      <Text style={styles.filterLabel}>Oylik ko'rsatkich</Text>
+      <Text style={styles.filterLabel}>Oylik koʻrsatkich</Text>
       <Pressable
         style={[
           styles.monthPickerTrigger,
@@ -351,14 +351,20 @@ function CollectionBreakdown({
     <>
       <Text
         style={[
-          styles.collectionBreakdownAmount,
+          styles.collectionBreakdownLabel,
           onPress && styles.collectionBreakdownLink,
         ]}
+        numberOfLines={2}
       >
-        {label}: {money(amount)}
+        {label}
       </Text>
-      <Text style={styles.collectionBreakdownWords}>
-        ({formatMoneyWithUnits(amount)})
+      <Text
+        style={styles.collectionBreakdownAmount}
+        adjustsFontSizeToFit
+        minimumFontScale={0.72}
+        numberOfLines={1}
+      >
+        {money(amount)}
       </Text>
     </>
   );
@@ -394,14 +400,23 @@ function CollectionPaymentRow({
     <>
       <Text
         style={[
-          styles.collectionBreakdownAmount,
+          styles.collectionBreakdownLabel,
           onPress && styles.collectionBreakdownLink,
         ]}
+        numberOfLines={2}
       >
-        {label}: {money(amount)} · {count} kishi{onPress ? " ›" : ""}
+        {label}
       </Text>
-      <Text style={styles.collectionBreakdownWords}>
-        ({formatMoneyWithUnits(amount)})
+      <Text
+        style={styles.collectionBreakdownAmount}
+        adjustsFontSizeToFit
+        minimumFontScale={0.72}
+        numberOfLines={1}
+      >
+        {money(amount)}
+      </Text>
+      <Text style={styles.collectionBreakdownCount}>
+        {count} kishi{onPress ? " ›" : ""}
       </Text>
     </>
   );
@@ -440,34 +455,39 @@ function CollectionCard({
   const content = (
     <>
       <Text style={styles.collectionTitle}>{title}</Text>
-      <Text
-        style={styles.collectionAmount}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        numberOfLines={1}
-      >
-        {money(value.amount)}
-      </Text>
-      <Text style={styles.amountWords}>
-        ({formatMoneyWithUnits(value.amount)})
-      </Text>
+      <View style={styles.collectionAmountBlock}>
+        <Text
+          style={styles.collectionAmount}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+          numberOfLines={1}
+        >
+          {money(value.amount)}
+        </Text>
+        {value.amount > 0 && (
+          <Text style={styles.collectionAmountWords}>
+            {formatMoneyWithUnits(value.amount)}
+          </Text>
+        )}
+      </View>
       <Text style={styles.statDetail}>
-        {value.customerCount} kishi · {value.paymentCount} ta to'lov
+        {value.customerCount} kishi · {value.paymentCount} ta toʻlov
       </Text>
-      {value.plannedAmount != null && (
-        <CollectionBreakdown
-          label="Rejali tushum"
-          amount={value.plannedAmount}
-        />
-      )}
-      {value.unplannedAmount != null && (
-        <CollectionBreakdown
-          label="Rejasiz tushum"
-          amount={value.unplannedAmount}
-        />
+      {(value.plannedAmount != null || value.unplannedAmount != null) && (
+        <View style={styles.collectionBreakdownGrid}>
+          {value.plannedAmount != null && (
+            <CollectionBreakdown label="Rejali" amount={value.plannedAmount} />
+          )}
+          {value.unplannedAmount != null && (
+            <CollectionBreakdown
+              label="Rejasiz"
+              amount={value.unplannedAmount}
+            />
+          )}
+        </View>
       )}
       {paidBreakdown ? (
-        <>
+        <View style={styles.collectionBreakdownGrid}>
           <CollectionPaymentRow
             label="Shu oy uchun to'langan"
             amount={paidBreakdown.paidAmount}
@@ -508,9 +528,9 @@ function CollectionCard({
                 : undefined
             }
           />
-        </>
+        </View>
       ) : (
-        <>
+        <View style={styles.collectionBreakdownGrid}>
           <CollectionBreakdown
             label="Boshlang'ich"
             amount={value.initialAmount}
@@ -519,17 +539,17 @@ function CollectionCard({
             }
           />
           <CollectionBreakdown
-            label="Keyingi"
+            label="Odatiy"
             amount={value.installmentAmount}
             onPress={
               onOpenPayments ? () => onOpenPayments("installment") : undefined
             }
           />
-        </>
+        </View>
       )}
       {!!onOpenPayments && (
         <Text style={styles.collectionOpenHint}>
-          To'lovlar ro'yxatini ko'rish ›
+          Toʻlovlar roʻyxatini koʻrish ›
         </Text>
       )}
     </>
@@ -759,8 +779,8 @@ export default function DashboardStats({
       />
       <View style={styles.explainerCard}>
         <Text style={styles.explainer}>
-          Bu oylik qoldiq summa. Qabul qilingan pullar alohida bo'limda
-          ko'rsatiladi.
+          Bu oylik qoldiq summa. Qabul qilingan pullar alohida boʻlimda
+          koʻrsatiladi.
         </Text>
       </View>
     </View>
@@ -780,7 +800,7 @@ export default function DashboardStats({
         </View>
         <View style={styles.sectionHeadingText}>
           <Text style={styles.sectionTitle}>
-            {admin ? "Qabul qilingan pullar" : "Qabul qilgan pullarim"}
+            {admin ? "Yig'ilgan pullar" : "Men yig'gan pullarim"}
           </Text>
           <Text style={styles.sectionSubtitle}>
             {admin
@@ -813,8 +833,8 @@ export default function DashboardStats({
       />
       <View style={styles.explainerCard}>
         <Text style={styles.explainer}>
-          Bu yerda tanlangan davrda amalda qabul qilingan pul ko'rsatiladi.
-          Summa boshlang'ich va keyingi to'lovlarni o'z ichiga oladi.
+          Bu yerda tanlangan davrda amalda qabul qilingan pul koʻrsatiladi.
+          Summa boshlangʻich va keyingi toʻlovlarni oʻz ichiga oladi.
         </Text>
       </View>
     </View>
@@ -1134,14 +1154,14 @@ const styles = StyleSheet.create({
   currentMonthText: { color: "#1677D2", fontSize: 14, fontWeight: "700" },
   disabled: { opacity: 0.3 },
   sectionHeader: {
-    minHeight: 76,
+    minHeight: 66,
     borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 15,
-    paddingVertical: 12,
-    marginBottom: 14,
+    paddingVertical: 10,
+    marginBottom: 10,
   },
   salesHeader: {
     backgroundColor: "#FFF3E7",
@@ -1173,27 +1193,27 @@ const styles = StyleSheet.create({
   },
   statCard: {
     borderRadius: 16,
-    paddingHorizontal: 22,
-    paddingVertical: 22,
-    marginBottom: 14,
-    minHeight: 146,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    marginBottom: 10,
+    minHeight: 118,
     justifyContent: "center",
   },
-  statTitle: { color: "#4F5A69", fontSize: 18, marginBottom: 8 },
+  statTitle: { color: "#4F5A69", fontSize: 16, marginBottom: 5 },
   statAmount: {
     color: "#18212D",
-    fontSize: 25,
+    fontSize: 23,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
   amountWords: {
     color: "#526071",
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "500",
-    marginTop: 2,
-    lineHeight: 20,
+    marginTop: 1,
+    lineHeight: 18,
   },
-  statDetail: { color: "#526071", fontSize: 14, marginTop: 8 },
+  statDetail: { color: "#526071", fontSize: 13, marginTop: 6 },
   explainerCard: {
     backgroundColor: "#FFFFFF",
     borderLeftWidth: 3,
@@ -1205,27 +1225,71 @@ const styles = StyleSheet.create({
   },
   explainer: { color: "#627184", fontSize: 12, lineHeight: 18 },
   collectionsSection: {
-    marginTop: 34,
-    paddingTop: 24,
+    marginTop: 24,
+    paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: "#D9E2EC",
   },
-  collectionCard: { borderRadius: 16, padding: 18, marginBottom: 12 },
-  collectionTitle: { color: "#4F5A69", fontSize: 16 },
+  collectionCard: { borderRadius: 16, padding: 16, marginBottom: 10 },
+  collectionTitle: { color: "#4F5A69", fontSize: 15 },
+  collectionAmountBlock: {
+    alignSelf: "stretch",
+    marginTop: 8,
+    marginBottom: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.82)",
+  },
   collectionAmount: {
     color: "#18212D",
-    fontSize: 23,
+    fontSize: 26,
     fontWeight: "800",
-    marginTop: 8,
     fontVariant: ["tabular-nums"],
   },
-  collectionBreakdown: { marginTop: 6 },
-  collectionBreakdownAmount: { color: "#627184", fontSize: 12 },
+  collectionAmountWords: {
+    color: "#526071",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  collectionBreakdownGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 8,
+    rowGap: 5,
+    marginTop: 8,
+  },
+  collectionBreakdown: {
+    width: "48%",
+    minHeight: 64,
+    borderRadius: 9,
+    backgroundColor: "rgba(255, 255, 255, 0.72)",
+    justifyContent: "center",
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+  },
+  collectionBreakdownLabel: {
+    color: "#526071",
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  collectionBreakdownAmount: {
+    color: "#26394E",
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 3,
+    lineHeight: 17,
+  },
+  collectionBreakdownCount: {
+    color: "#718096",
+    fontSize: 10,
+    marginTop: 2,
+  },
   collectionBreakdownLink: {
     color: "#1677D2",
     textDecorationLine: "underline",
   },
-  collectionBreakdownWords: { color: "#627184", fontSize: 12, marginTop: 2 },
   collectionOpenHint: {
     color: "#1677D2",
     fontSize: 13,

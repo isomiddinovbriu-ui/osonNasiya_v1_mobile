@@ -404,7 +404,11 @@ export default function PaymentDetailPage() {
         );
         names[session.user.id] = session.user.name || session.user.login;
         setUserNames(names);
-        setReceiverName(names[selected.receivedBy] || "Xodim nomi topilmadi");
+        setReceiverName(
+          selected.receivedByName?.trim() ||
+            names[selected.receivedBy] ||
+            "Xodim nomi topilmadi",
+        );
         const historyAllowed =
           session.user.role === "org_admin" ||
           session.user.role === "super_admin";

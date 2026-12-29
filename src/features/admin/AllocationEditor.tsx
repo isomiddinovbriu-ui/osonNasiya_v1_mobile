@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-    FlatList,
-    Keyboard,
-    Modal,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  FlatList,
+  Keyboard,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-    formatContractDate,
-    formatMoney,
-    formatPaymentMonthLabel,
+  formatContractDate,
+  formatMoney,
+  formatPaymentMonthLabel,
 } from "./customers";
 import MoneyInput from "./MoneyInput";
 import {
-    type AllocationDraft,
-    type PaymentSchedule,
-    getPaymentSchedule,
+  type AllocationDraft,
+  type PaymentSchedule,
+  getPaymentSchedule,
 } from "./paymentAllocation";
 import type usePaymentPreview from "./usePaymentPreview";
 type PreviewState = ReturnType<typeof usePaymentPreview>;
@@ -169,25 +169,36 @@ export default function AllocationEditor({
       {draft && onChange && (
         <>
           {showDirection || draft.mode === "manual" ? (
-            <View style={styles.row}>
+            <View style={styles.modeOptions}>
               {(
                 [
-                  ["selected_month", "Oy va yo'nalish"],
-                  ["manual", "Qo'lda taqsimlash"],
+                  ["selected_month", "Pulni hammasini tanlangan oyga yozaman"],
+                  ["manual", "Pulni har xil oylar orasida bo'laman"],
                 ] as const
-              ).map(([mode, label]) => (
+              ).map(([mode, title]) => (
                 <Pressable
                   key={mode}
                   disabled={disabled}
                   onPress={() => onChange({ ...draft, mode, direction: null })}
                   style={[
-                    styles.choice,
-                    draft.mode === mode && styles.selected,
+                    styles.modeChoice,
+                    draft.mode === mode && styles.modeChoiceSelected,
+                    disabled && styles.disabled,
                   ]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: draft.mode === mode }}
                 >
-                  <Text>{label}</Text>
+                  <View
+                    style={[
+                      styles.radio,
+                      draft.mode === mode && styles.radioSelected,
+                    ]}
+                  >
+                    {draft.mode === mode && <View style={styles.radioDot} />}
+                  </View>
+                  <View style={styles.modeCopy}>
+                    <Text style={styles.modeTitle}>{title}</Text>
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -198,8 +209,13 @@ export default function AllocationEditor({
                 onChange({ ...draft, mode: "manual", direction: null })
               }
               accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              style={[styles.manualAction, disabled && styles.disabled]}
             >
-              <Text style={styles.link}>Oylar bo'yicha o'zim taqsimlayman</Text>
+              <Text style={styles.manualActionText}>
+                Oylar bo'yicha o'zim taqsimlayman
+              </Text>
+              <Text style={styles.manualActionIcon}>→</Text>
             </Pressable>
           )}
           {draft.mode === "selected_month" && (
@@ -329,49 +345,109 @@ export default function AllocationEditor({
           ? scheduleMonths
           : []
       )?.map((m) => (
-        <View key={m.month} style={styles.month}>
+        <View
+          key={m.month}
+          style={[
+            styles.month,
+            draft?.mode === "manual" && styles.manualMonth,
+          ]}
+        >
           <Pressable
             disabled={!draft || draft.mode !== "selected_month" || disabled}
             onPress={() => draft && onChange?.({ ...draft, month: m.month })}
             accessibilityRole="button"
           >
-            <View style={styles.row}>
-              <Text style={styles.monthTitle}>
-                {formatPaymentMonthLabel(m.month)}
-              </Text>
-              <Text style={m.isOverdue ? styles.error : styles.hint}>
-                {m.isOverdue
-                  ? "Kechikkan"
-                  : {
-                      paid: "To'langan",
-                      partial: "Qisman",
-                      unpaid: "To'lanmagan",
-                    }[m.status]}
+            <View style={styles.monthCardHeader}>
+              <View style={styles.monthHeading}>
+                <Text style={styles.monthTitle}>
+                  {formatPaymentMonthLabel(m.month)}
+                </Text>
+                <Text style={styles.smallHint}>
+                  Muddat: {formatContractDate(m.dueDate)}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.monthStatus,
+                  m.status === "unpaid" &&
+                    !m.isOverdue &&
+                    styles.unpaidBadge,
+                ]}
+              >
+                {m.status === "paid" && !m.isOverdue && (
+                  <Text
+                    style={styles.paidIcon}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  >
+                    ✓
+                  </Text>
+                )}
+                <Text
+                  style={
+                    m.isOverdue
+                      ? styles.error
+                      : m.status === "unpaid"
+                        ? styles.unpaidBadgeText
+                        : styles.smallHint
+                  }
+                >
+                  {m.isOverdue
+                    ? "Kechikkan"
+                    : {
+                        paid: "To'langan",
+                        partial: "Qisman",
+                        unpaid: "To'lanmagan",
+                      }[m.status]}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.monthFacts}>
+              <View style={[styles.monthFact, styles.scheduledFact]}>
+                <Text
+                  style={[styles.monthFactLabel, styles.scheduledFactLabel]}
+                >
+                  To'lashi kerak bo'lgan pul
+                </Text>
+                <Text
+                  style={[styles.monthFactValue, styles.scheduledFactValue]}
+                >
+                  {formatMoney(m.scheduledAmount)}
+                </Text>
+              </View>
+              <View style={[styles.monthFact, styles.paidFact]}>
+                <Text style={[styles.monthFactLabel, styles.paidFactLabel]}>
+                  To'langan
+                </Text>
+                <Text style={[styles.monthFactValue, styles.paidFactValue]}>
+                  {formatMoney(m.paidAmount)}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.remainingPanel}>
+              <Text style={styles.remainingLabel}>Qolgan qarz</Text>
+              <Text style={styles.remainingValue}>
+                {formatMoney(m.remainingAmount)}
               </Text>
             </View>
-            <Text style={styles.hint}>
-              Muddat: {formatContractDate(m.dueDate)}
-            </Text>
-            <Text style={styles.hint}>
-              Reja: {formatMoney(m.scheduledAmount)} · To'langan:{" "}
-              {formatMoney(m.paidAmount)}
-            </Text>
-            <Text style={styles.monthTitle}>
-              Qolgan: {formatMoney(m.remainingAmount)}
-            </Text>
           </Pressable>
           {draft?.mode === "manual" && m.remainingAmount > 0 && (
-            <MoneyInput
-              value={draft.amounts[m.month] || ""}
-              onChangeText={(value) =>
-                onChange?.({
-                  ...draft,
-                  amounts: { ...draft.amounts, [m.month]: value },
-                })
-              }
-              placeholder="Shu oyga summa"
-              editable={!disabled}
-            />
+            <View style={styles.monthInput}>
+              <Text style={styles.monthInputLabel}>
+                Shu oy uchun to'lov summasi
+              </Text>
+              <MoneyInput
+                value={draft.amounts[m.month] || ""}
+                onChangeText={(value) =>
+                  onChange?.({
+                    ...draft,
+                    amounts: { ...draft.amounts, [m.month]: value },
+                  })
+                }
+                placeholder="Shu oyga summa"
+                editable={!disabled}
+              />
+            </View>
           )}
         </View>
       ))}
@@ -478,15 +554,41 @@ export default function AllocationEditor({
                     <Text style={[styles.monthName, { flex: 1 }]}>
                       {formatPaymentMonthLabel(m.month)}
                     </Text>
-                    <Text style={m.isOverdue ? styles.error : styles.smallHint}>
-                      {m.isOverdue
-                        ? "Kechikkan"
-                        : {
-                            paid: "To'langan",
-                            partial: "Qisman",
-                            unpaid: "To'lanmagan",
-                          }[m.status]}
-                    </Text>
+                    <View
+                      style={[
+                        styles.monthStatus,
+                        m.status === "unpaid" &&
+                          !m.isOverdue &&
+                          styles.unpaidBadge,
+                      ]}
+                    >
+                      {m.status === "paid" && !m.isOverdue && (
+                        <Text
+                          style={styles.paidIcon}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                        >
+                          ✓
+                        </Text>
+                      )}
+                      <Text
+                        style={
+                          m.isOverdue
+                            ? styles.error
+                            : m.status === "unpaid"
+                              ? styles.unpaidBadgeText
+                              : styles.smallHint
+                        }
+                      >
+                        {m.isOverdue
+                          ? "Kechikkan"
+                          : {
+                              paid: "To'langan",
+                              partial: "Qisman",
+                              unpaid: "To'lanmagan",
+                            }[m.status]}
+                      </Text>
+                    </View>
                   </View>
                   <Text style={styles.hint}>
                     Muddat: {formatContractDate(m.dueDate)}
@@ -609,6 +711,17 @@ const styles = StyleSheet.create({
   },
   summaryPeriod: { color: "#44576F", fontSize: 13, fontWeight: "700" },
   summaryAmount: { color: "#44576F", fontSize: 12, fontWeight: "700" },
+  monthStatus: { flexDirection: "row", alignItems: "center", gap: 4 },
+  unpaidBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 6,
+    backgroundColor: "#FEF2F2",
+  },
+  unpaidBadgeText: { color: "#C3333D", fontSize: 10, fontWeight: "700" },
+  paidIcon: { color: "#1E9B62", fontSize: 14, fontWeight: "800" },
   title: { color: "#34445A", fontSize: 15, fontWeight: "700" },
   hint: { color: "#718198", fontSize: 12, lineHeight: 19 },
   error: { color: "#C3333D", fontSize: 12, lineHeight: 19 },
@@ -618,7 +731,57 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontWeight: "600",
   },
+  manualAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: "#C9DDF5",
+    borderRadius: 11,
+    backgroundColor: "#EEF6FF",
+  },
+  manualActionText: { color: "#1677D2", fontSize: 13, fontWeight: "700" },
+  manualActionIcon: { color: "#1677D2", fontSize: 18, fontWeight: "700" },
+  disabled: { opacity: 0.55 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  modeOptions: { gap: 9 },
+  modeChoice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    minHeight: 66,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#DDE5EF",
+    borderRadius: 12,
+    backgroundColor: "white",
+  },
+  modeChoiceSelected: {
+    borderColor: "#1677D2",
+    backgroundColor: "#F0F7FF",
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderWidth: 1.5,
+    borderColor: "#A8B5C5",
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: { borderColor: "#1677D2" },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#1677D2",
+  },
+  modeCopy: { flex: 1 },
+  modeTitle: { color: "#26374B", fontSize: 13, fontWeight: "700" },
   choice: {
     flex: 1,
     alignItems: "center",
@@ -639,6 +802,62 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     gap: 8,
   },
+  manualMonth: {
+    padding: 14,
+    borderColor: "#DCE6F1",
+    borderRadius: 14,
+    gap: 10,
+  },
+  monthCardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  monthHeading: { flex: 1, gap: 2 },
+  monthFacts: { flexDirection: "row", gap: 8 },
+  monthFact: {
+    flex: 1,
+    minWidth: 0,
+    padding: 9,
+    gap: 3,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  scheduledFact: { backgroundColor: "#EEF6FF", borderColor: "#D8E9FC" },
+  scheduledFactLabel: { color: "#52769A" },
+  scheduledFactValue: { color: "#2D5278" },
+  paidFact: { backgroundColor: "#EDF8F1", borderColor: "#D1EBD9" },
+  paidFactLabel: { color: "#578269" },
+  paidFactValue: { color: "#266D44" },
+  monthFactLabel: { color: "#718198", fontSize: 10, fontWeight: "600" },
+  monthFactValue: {
+    flexShrink: 1,
+    color: "#44576F",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  remainingPanel: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#F2DFB6",
+    borderRadius: 10,
+    backgroundColor: "#FFF7E9",
+  },
+  remainingLabel: { color: "#916A27", fontSize: 11, fontWeight: "600" },
+  remainingValue: { color: "#805B17", fontSize: 12, fontWeight: "800" },
+  monthInput: {
+    gap: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#E8EDF3",
+  },
+  monthInputLabel: { color: "#44576F", fontSize: 12, fontWeight: "700" },
   monthTitle: {
     color: "#44576F",
     fontSize: 13,
