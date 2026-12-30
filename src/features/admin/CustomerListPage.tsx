@@ -162,8 +162,8 @@ const filterGroups: {
   },
   {
     id: "dates",
-    title: "Sanalar",
-    fields: ["createdFrom", "createdTo", "paidFrom", "paidTo"],
+    title: "Yaratilgan sana",
+    fields: ["createdFrom", "createdTo"],
   },
   {
     id: "other",
@@ -565,6 +565,8 @@ export default function CustomerListPage() {
       ([key, value]) =>
         key !== "search" &&
         key !== "hasDebt" &&
+        key !== "paidFrom" &&
+        key !== "paidTo" &&
         !locationFilterKeys.has(key) &&
         value.trim(),
     ).length + (hasLocationFilter ? 1 : 0);
@@ -645,6 +647,16 @@ export default function CustomerListPage() {
                 />
               ))}
             </View>
+            <CustomerDateFilters
+              groups={["paid"]}
+              values={{
+                createdFrom: draft.createdFrom,
+                createdTo: draft.createdTo,
+                paidFrom: draft.paidFrom,
+                paidTo: draft.paidTo,
+              }}
+              onChange={updateDates}
+            />
           </>
         )}
         <Pressable
@@ -722,6 +734,7 @@ export default function CustomerListPage() {
                         )}
                         {group.id === "dates" && (
                           <CustomerDateFilters
+                            groups={["created"]}
                             values={{
                               createdFrom: draft.createdFrom,
                               createdTo: draft.createdTo,

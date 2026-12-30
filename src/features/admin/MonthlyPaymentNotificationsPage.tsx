@@ -160,7 +160,6 @@ export default function MonthlyPaymentNotificationsPage() {
   const totalPages = result
     ? Math.max(1, Math.ceil(result.total / result.limit))
     : 1;
-  const currentMonth = tashkentMonth();
   const changeMonth = (offset: number) => {
     setMonth((current) => moveMonth(current, offset));
     setPage(1);
@@ -206,8 +205,7 @@ export default function MonthlyPaymentNotificationsPage() {
         </Pressable>
         <Text style={styles.monthText}>{formatMonth(month)}</Text>
         <Pressable
-          style={[styles.monthButton, month >= currentMonth && styles.disabled]}
-          disabled={month >= currentMonth}
+          style={styles.monthButton}
           onPress={() => changeMonth(1)}
           accessibilityRole="button"
           accessibilityLabel="Keyingi oy"

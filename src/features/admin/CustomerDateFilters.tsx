@@ -34,14 +34,15 @@ function periodRange(period: Period) {
   return { from: dateKey(from), to: dateKey(today) };
 }
 
-export default function CustomerDateFilters({ values, onChange }: {
+export default function CustomerDateFilters({ values, onChange, groups = ["created", "paid"] }: {
   values: DateFilterValues;
   onChange: (patch: Partial<DateFilterValues>) => void;
+  groups?: readonly DateGroup[];
 }) {
   const [openGroup, setOpenGroup] = useState<DateGroup | null>(null);
 
   return <View style={styles.groups}>
-    {(["created", "paid"] as const).map((group) => {
+    {groups.map((group) => {
       const fromKey = group === "created" ? "createdFrom" : "paidFrom";
       const toKey = group === "created" ? "createdTo" : "paidTo";
       const expanded = openGroup === group;
@@ -69,8 +70,14 @@ export default function CustomerDateFilters({ values, onChange }: {
               <Text style={[styles.presetText, selectedPeriod === value && styles.presetTextSelected]}>{label}</Text>
             </Pressable>)}
           </View>
-          <DateFilterField label="Dan" value={values[fromKey]} onChange={(value) => onChange({ [fromKey]: value })} />
-          <DateFilterField label="Gacha" value={values[toKey]} onChange={(value) => onChange({ [toKey]: value })} />
+          <View style={styles.dateRange}>
+            <View style={styles.dateField}>
+              <DateFilterField label="Dan" value={values[fromKey]} onChange={(value) => onChange({ [fromKey]: value })} modal />
+            </View>
+            <View style={styles.dateField}>
+              <DateFilterField label="Gacha" value={values[toKey]} onChange={(value) => onChange({ [toKey]: value })} modal />
+            </View>
+          </View>
           {(values[fromKey] || values[toKey]) && <Pressable style={styles.clear} onPress={() => onChange({ [fromKey]: "", [toKey]: "" })} accessibilityRole="button"><Text style={styles.clearText}>Sanalarni tozalash</Text></Pressable>}
         </View>}
       </View>;
@@ -81,12 +88,14 @@ export default function CustomerDateFilters({ values, onChange }: {
 const styles = StyleSheet.create({
   groups: { gap: 8, marginTop: 12 },
   group: { borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 11, overflow: "hidden", backgroundColor: "#FFFFFF" },
-  header: { minHeight: 54, paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  header: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   headerText: { flex: 1 },
   title: { color: "#172536", fontSize: 14, fontWeight: "700" },
   summary: { color: "#1677D2", fontSize: 12, marginTop: 4 },
   chevron: { color: "#1677D2", fontSize: 22, marginLeft: 8 },
   body: { borderTopWidth: 1, borderTopColor: "#E2E8F0", paddingHorizontal: 12, paddingBottom: 16 },
+  dateRange: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  dateField: { flex: 1, minWidth: 200 },
   hint: { color: "#627184", fontSize: 12, marginTop: 12, marginBottom: 10 },
   presets: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   preset: { borderWidth: 1, borderColor: "#D7DFE8", borderRadius: 9, paddingVertical: 9, paddingHorizontal: 10 },
